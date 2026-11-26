@@ -3,7 +3,7 @@ name: jipup-qualify-and-route
 description: "Qualify contacts with Jipup against the user's personas and ICP segments, then act on the verdicts in the CRM: write a fit property (jipup_fit, jipup_fit_reason), give the qualified ones an owner without taking a lead from anyone, add a first-contact task, leave a note on the doubtful ones. Source: the contacts created in the CRM (contact.created events) or a segment the user names. Load it for: \"qualify my new contacts\", \"route my inbound leads\", \"score this list against our ICP\", \"which of these contacts fit our persona\", \"qualifie mes nouveaux contacts\", \"route les leads entrants\", \"qui correspond à notre ICP dans ce segment\", \"attribue les leads qualifiés\". For a whole segment or the existing stock in batches, load jipup-backfill as well."
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 

@@ -2,7 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
-## 0.1.0 (unreleased)
+## 0.1.1
+
+- Codex: the plugin connects the Jipup MCP server by itself, with the API key in `JIPUP_API_KEY`. Codex reads no variable in the address nor in a header, so it now has an MCP file of its own (`.codex-mcp.json`); before, it loaded the Claude Code one and could not connect. Nothing to add to `~/.codex/config.toml` any more.
+
+## 0.1.0
 
 - The `jipup` entry skill: checks the API key and the workspace first, routes the task, and holds the rules every Jipup task follows (count first, try on 1 to 3 records, one approval with a credit cap, dry run before every CRM write, recap with the billed credits, doubtful verdicts reported with `report_issue` and never rewritten).
 - References: the spending discipline, the limits and known pitfalls, and the price table generated from the Jipup code.

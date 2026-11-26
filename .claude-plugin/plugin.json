@@ -2,7 +2,7 @@
   "name": "jipup",
   "displayName": "Jipup",
   "description": "Jipup for Claude Code: skills that let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup, and the Jipup MCP server, connected with your API key. Every paid step is tried on a few records and approved with a credit cap first, every CRM write is shown as a dry run first.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": { "name": "Jipup", "url": "https://www.jipup.com" },
   "homepage": "https://docs.jipup.com",
   "repository": "https://github.com/Jipup/jipup-skills",

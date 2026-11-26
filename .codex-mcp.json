@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "jipup": {
+      "url": "https://app.jipup.com/api/mcp",
+      "bearer_token_env_var": "JIPUP_API_KEY"
+    }
+  }
+}

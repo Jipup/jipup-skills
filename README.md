@@ -58,16 +58,14 @@ Then connect the Jipup MCP server as the [MCP server page](https://docs.jipup.co
 ### Codex
 
 ```bash
+export JIPUP_API_KEY="jipup_..."
 codex plugin marketplace add Jipup/jipup-skills
+codex plugin add jipup@jipup-skills
 ```
 
-Install `jipup` from the Plugins menu, then connect the MCP server in `~/.codex/config.toml`:
+The plugin adds the skills and connects the Jipup MCP server with `JIPUP_API_KEY`: start Codex from a shell where the variable is set, then check with `codex mcp list` that `jipup` reads `Bearer token`. If you added a `jipup` server to `~/.codex/config.toml` before, remove it (`codex mcp remove jipup`): it takes the place of the plugin's.
 
-```toml
-[mcp_servers.jipup]
-url = "https://app.jipup.com/api/mcp"
-bearer_token_env_var = "JIPUP_API_KEY"
-```
+Update with `codex plugin marketplace upgrade jipup-skills`.
 
 ## Try it
 

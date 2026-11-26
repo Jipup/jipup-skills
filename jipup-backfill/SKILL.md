@@ -3,7 +3,7 @@ name: jipup-backfill
 description: "Run a Jipup recipe over a whole CRM segment or the existing stock, in batches, under one credit cap the user accepts once: count, trial on 3 records, a step of 20, then batches of 100 with a recap after each, and a clean resume in a new conversation that skips the records already done. Use it with jipup-qualify-and-route (qualify a whole list) or any recipe that writes one output property per record. Load it for: \"qualify the whole segment\", \"backfill our existing contacts\", \"run this on all 2,000 leads\", \"resume the backfill\", \"carry on where we stopped\", \"rattrape tout le stock\", \"passe tout le segment\", \"reprends le rattrapage\", \"continue là où on s'est arrêté\"."
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
