@@ -1,0 +1,17 @@
+# Changelog
+
+Every version is the same in the Claude Code and Codex manifests and in each skill.
+
+## 0.1.0 (unreleased)
+
+- The `jipup` entry skill: checks the API key and the workspace first, routes the task, and holds the rules every Jipup task follows (count first, try on 1 to 3 records, one approval with a credit cap, dry run before every CRM write, recap with the billed credits, doubtful verdicts reported with `report_issue` and never rewritten).
+- References: the spending discipline, the limits and known pitfalls, and the price table generated from the Jipup code.
+- `jipup-job-changes`: job changes on a list with the tool, or a recurring job change agent created inactive, its first run of 10 priced and approved.
+- `jipup-duplicates`: a duplicates agent with manual review and the highest automatic merge score for its first runs, suggestions read in pages, merges approved only on an explicit go-ahead.
+- `jipup-complete-records`: empty fields found for free, what the workspace already has read first, writes into empty fields only, the mobile phone only on request.
+- `jipup-health`: a read-only, free report of failed runs, reviews waiting, webhooks and credits, and the recipe of a Slack alert on failed runs through a webhook and n8n.
+- The entry skill explains a result with `trace_crm_record` (the record's trace, `keyPrefix` for one passage of a flow) instead of guessing, reads saved criteria with `fromAgentId`, proposes `completeMissingFacts` for companies left `unknown` for lack of facts, routes by round robin with `ownerPool` and `poolKey`, and starts the keys of a flow with the event id.
+- `jipup-complete-records` writes the `completedFacts` of a completed judgement instead of paying a page scrape again, and traces a pass with `keyPrefix`.
+- `jipup-qualify-and-route`: qualify contacts (new ones from `contact.created`, or a segment) against personas and ICP segments, propose to complete the companies judged unknown for lack of facts (`completeMissingFacts`), and write the outputs the user picks (fit properties, owner, task, note).
+- `jipup-backfill`: run a recipe over a segment in batches under one credit cap, with a recap per batch and a resume that skips the records already done.
+- The Claude Code plugin `jipup` (marketplace `jipup-skills`), which also connects the Jipup MCP server with `JIPUP_API_KEY`, and the Codex plugin.

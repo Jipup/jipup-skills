@@ -1,0 +1,16 @@
+{
+  "name": "jipup-skills",
+  "interface": { "displayName": "Jipup" },
+  "metadata": {
+    "description": "Jipup skills for Codex: clean, enrich, qualify and route your CRM records with Jipup."
+  },
+  "plugins": [
+    {
+      "name": "jipup",
+      "source": { "source": "local", "path": "./" },
+      "category": "Sales & Marketing",
+      "description": "Skills that let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup.",
+      "policy": { "installation": "AVAILABLE" }
+    }
+  ]
+}

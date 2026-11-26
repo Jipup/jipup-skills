@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "jipup": {
+      "type": "http",
+      "url": "${JIPUP_MCP_URL:-https://app.jipup.com/api/mcp}",
+      "headers": { "Authorization": "Bearer ${JIPUP_API_KEY}" }
+    }
+  }
+}

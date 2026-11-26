@@ -1,0 +1,16 @@
+{
+  "name": "jipup-skills",
+  "owner": { "name": "Jipup", "url": "https://www.jipup.com" },
+  "metadata": {
+    "description": "Jipup skills for Claude Code: clean, enrich, qualify and route your CRM records with Jipup, with the Jipup MCP server included."
+  },
+  "plugins": [
+    {
+      "name": "jipup",
+      "displayName": "Jipup",
+      "source": "./",
+      "version": "0.1.0",
+      "description": "Skills that let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup, and the Jipup MCP server, connected with your API key."
+    }
+  ]
+}
