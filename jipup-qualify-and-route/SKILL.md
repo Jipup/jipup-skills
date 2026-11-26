@@ -59,6 +59,7 @@ Rules:
 - **At most 20 records per call.** A company verdict is about 3,000 characters: a larger call gives a result too big to read. Sort the contacts by company before cutting the calls, so that colleagues share one call and their company is billed once (`copyOf`).
 - One record answers at once; several answer `pending`: read the run with `get_run` about 30 seconds later, until `status` is `completed`.
 - **Key per call**, from what the call holds: `<task>:person:<first contact id>-<last contact id>-<count>` (and `:company:`). The same records sent again with that key replay the first run for free; a different set needs another key, or it is refused (`idempotency_conflict`).
+- **New contacts judged one per call** (one `contact.created` event each): start every key of that contact with the event id instead, `<event id>:person` and `<event id>:company`, as the writes of section 5 do. A replay of the event then pays and writes nothing twice, and `trace_crm_record` finds the whole passage with `keyPrefix: "<event id>:"`.
 - **The company first, then the person.** A call refused with `400 invalid_request` names the record (`records[2]: ...`: no primary company, a company with no name nor domain, no job title) and bills nothing. Take that record out, send the rest with a new key, and judge the people only for the contacts whose company went through: a contact with half a verdict is paid for and cannot be written. List the contacts left out and why; they cost nothing.
 - A record `failed` is not billed: retry it once with a new key (`...:2`). A `judged` record with a `notice` is an incomplete verdict, not billed: keep it `unknown`, say it.
 
@@ -77,7 +78,7 @@ The reason written is the two reasons of Jipup, person then company, as they cam
 
 A company judged `unknown` whose `missing` is not empty (`size`, `country`, `industries`) was judged on a thin CRM record. Nothing is completed by default. After the judgements, **propose**, for those companies only, a new `qualify_company` with `completeMissingFacts: true`: Jipup finds and reads the company's LinkedIn page (the one the CRM holds first), adds only the facts the company lacks, and judges it again in the same call.
 
-- Send the same records as the first judgement (`{ record: { object: "contact", id } }`), only the contacts of those companies, the same criteria, and a new key (`<task>:company-complete:<first contact id>-<last contact id>-<count>`).
+- Send the same records as the first judgement (`{ record: { object: "contact", id } }`), only the contacts of those companies, the same criteria, and a new key (`<task>:company-complete:<first contact id>-<last contact id>-<count>`, or `<event id>:company-complete` for a contact judged alone).
 - Cost: **3 credits per company completed**, 1 for a company Jipup could not complete (page not found or unreadable, no missing fact on it). 3 credits per company are held when the call starts, what is not spent is given back. Say it before asking: "4 companies to complete, at most 3 credits each, so 12 credits at most; balance B".
 - It answers `202` more often: read the run with `get_run` about every 15 seconds until `status` is `completed`.
 - `factsCompleted: true`: the new verdict replaces the first one for those contacts. `false`: the first verdict stays, the `notice` says why; say it, and propose what the user can do (add the company's domain or LinkedIn URL to the CRM record).
@@ -92,15 +93,16 @@ Ask which outputs they want; propose the first one by default.
 | Output | Tool | When |
 |---|---|---|
 | Fit property `jipup_fit` (select) and `jipup_fit_reason` (textarea) | `create_crm_property` once each, then `update_crm_record` with both values in one call | every judged contact |
-| Owner | `assign_crm_owner` with `onlyIfUnassigned: true` | qualified contacts, HubSpot |
+| Owner | `assign_crm_owner` with `onlyIfUnassigned: true`, and `ownerPool` + `poolKey` for turns | qualified contacts, HubSpot |
 | First-contact task | `create_crm_task`, for the owner after the assignment | qualified contacts |
 | Note "to check" | `add_crm_note` with the two reasons and what is missing | `unknown` contacts |
 
 - **Properties**: `jipup_fit` as `select` with the values `qualified`, `not_qualified`, `unknown` (labels in the user's language), `jipup_fit_reason` as `textarea`. Create them in the dry run plan like any write. `created: false` means they exist already with that type: normal, use them. `property_conflict` (another type, other values): stop and ask, never create a look-alike name on your own. The user may name other properties: same rules.
-- **Owner**: by rules the user gives (country, company size) or in turns among the owners they name; ids from `list_crm_owners`, active owners only. `onlyIfUnassigned: true` always, unless the user asks to reassign: a contact that has an owner answers `unchangedReason: "already_assigned"` and keeps it.
+- **Owner**: by rules the user gives (country, company size), then `ownerId`; or in turns among the owners they name, then `ownerPool` (2 to 20 ids or emails from `list_crm_owners`, in the order of the turns) and `poolKey` (the rotation's name, the same on every run, `inbound` for example). Jipup keeps the counter, skips a deactivated owner (`rotation.notice` says so) and gives the same owner again for the same `idempotencyKey`: never count turns yourself, never pick the next owner by hand. `get_owner_rotation` shows the order and whose turn is next. `onlyIfUnassigned: true` always, unless the user asks to reassign: a contact that has an owner answers `unchangedReason: "already_assigned"`, keeps it, and takes no turn.
+- **The dry run of a turn takes nothing**: it answers the owner whose turn it is with `rotation.turnTaken: false`. The real call takes the turn and can give another owner if something else used the rotation in between. Say so in the table, and take the owner of the task from the real call's answer.
 - **Task**: "First contact: <first name> <last name>" (in the user's language), due the next working day at 9:00 in the user's time zone, `ownerId` the owner the contact has after the assignment (the one it kept when it was already assigned), the two reasons in the body.
 - **Note**: starts with "To check." (in the user's language), then the person's reason, the company's reason, and what is missing.
-- Every write: the `runId` of the task's run, a short `reason` that quotes the verdict, an `idempotencyKey` `<task>:contact:<id>:fit` (`:owner`, `:task`, `:note`, `:property` for a property). `triggerAgents: false` on the fit property writes when more than a few contacts are written, unless the user wants their realtime agents to run.
+- Every write: the `runId` of the task's run, a short `reason` that quotes the verdict, an `idempotencyKey` `<task>:contact:<id>:fit` (`:owner`, `:task`, `:note`, `:property` for a property). For a new contact, start the key with its event id instead: `<event id>:fit`, `:owner`, `:task`, `:note`. `triggerAgents: false` on the fit property writes when more than a few contacts are written, unless the user wants their realtime agents to run.
 
 ## 6. The run, step by step
 
@@ -109,13 +111,17 @@ Ask which outputs they want; propose the first one by default.
 3. **Trial on 1 to 3 contacts**: the two judgements, then a run with `start_run` ("Qualification of new contacts, 25/11") and every write of these contacts in `dryRun`.
 4. Show one table, then **stop and wait for the user's answer**: asking to write the verdicts is not an approval of these writes, even for three contacts. The table: contact, job title, person fit and how it was decided (`source`, `match`), company and its fit, what is missing, the writes planned (value before, value after), credits billed. Then the approval message of the discipline: what is left, the estimate from the trial, the balance, the choices. Propose the completion of section 4 here when it applies.
 5. After the approval: the same writes without `dryRun`, with the same keys; then the remaining contacts the same way (judge, dry run, write), in a step of 20 and then batches under the cap when there are more than 20 (see [`jipup-backfill`](../jipup-backfill/SKILL.md)).
-6. Recap: credits billed and balance left (from Jipup), the split of verdicts, the writes made and those left unchanged (`changed: false`, `already_assigned`), the contacts not judged and why, what looks doubtful and what you reported, the `runId`, where to see it (History, source API; `list_crm_record_actions` on a contact).
+6. Recap: credits billed and balance left (from Jipup), the split of verdicts, the writes made and those left unchanged (`changed: false`, `already_assigned`), the owners given and the turn of each, the contacts not judged and why, what looks doubtful and what you reported, the `runId`, where to see it (History, source API; `trace_crm_record` on a contact, with `keyPrefix` for one event).
 
 ## 7. A verdict that looks wrong
 
 Keep it, and write it as it came. Say it in the recap with the evidence (the field and the value that contradict it), and call `report_issue` with `kind: "wrong_verdict"`, the tool, the `runId` of the judgement, the record (object and CRM id) and, in `observed` and `expected`, the field and the proof. Ids only, never the contact's values. Never judge again with an input you changed (a cleaned job title, edited facts) to get another verdict, even when the user says "go": its result would be your verdict, not Jipup's, and it is never written. What you may offer: leave the record out of the writes, or let the user correct the record in the CRM (or the persona's exclusions) and then judge it again by its id. The only new judgement you propose yourself is the one of section 4, on facts Jipup read.
 
-## 8. To run it on every new contact
+## 8. Why did this contact get this result?
+
+When the user asks why a contact got its verdict, its owner, a task or a note (now or after a flow ran on it), call `trace_crm_record` before answering: free, it reads what Jipup recorded, the judgements with their reasons, the writes with before and after, the attribution with its rotation turn. Pass `keyPrefix: "<event id>:"` for one passage of a flow. For an owner given in turns, `get_owner_rotation` shows the order and whose turn came. Explain from those entries, quoting them; never deduce the cause from the record's current values, and never judge again to find out. A verdict that is still wrong goes to section 7.
+
+## 9. To run it on every new contact
 
 This skill runs in a conversation. To run on every new contact without one, point the user to the n8n version of the same flow: https://docs.jipup.com/recipes/qualify-new-contacts (a webhook on `contact.created`, the same calls, the same keys). Do not promise that Jipup runs it for them.
 
@@ -146,6 +152,8 @@ This skill runs in a conversation. To run on every new contact without one, poin
 | `list_crm_record_actions` | Read |
 | `get_run` | Read |
 | `report_issue` | Read |
+| `trace_crm_record` | Read |
+| `get_owner_rotation` | Read |
 | `qualify_person` | Enrichment |
 | `qualify_company` | Enrichment |
 | `scrape_linkedin_company` | Enrichment |
