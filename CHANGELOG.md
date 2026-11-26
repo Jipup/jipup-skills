@@ -4,6 +4,8 @@ Every version is the same in the Claude Code and Codex manifests and in each ski
 
 ## 0.1.1
 
+- README: with Codex, restart its background server after setting the key (`codex app-server daemon stop`), or `jipup` stays `failed`.
+
 - Codex: the plugin connects the Jipup MCP server by itself, with the API key in `JIPUP_API_KEY`. Codex reads no variable in the address nor in a header, so it now has an MCP file of its own (`.codex-mcp.json`); before, it loaded the Claude Code one and could not connect. Nothing to add to `~/.codex/config.toml` any more.
 
 ## 0.1.0

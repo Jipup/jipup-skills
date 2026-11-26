@@ -63,7 +63,14 @@ codex plugin marketplace add Jipup/jipup-skills
 codex plugin add jipup@jipup-skills
 ```
 
-The plugin adds the skills and connects the Jipup MCP server with `JIPUP_API_KEY`: start Codex from a shell where the variable is set, then check with `codex mcp list` that `jipup` reads `Bearer token`. If you added a `jipup` server to `~/.codex/config.toml` before, remove it (`codex mcp remove jipup`): it takes the place of the plugin's.
+The plugin adds the skills and connects the Jipup MCP server with `JIPUP_API_KEY`: start Codex from a shell where the variable is set, then check with `/mcp` in Codex that `jipup` is `connected`.
+
+Codex opens its MCP connections from a background server that keeps the environment it started with. If `/mcp` shows `jipup` as `failed (0 tools)` after you set or changed the key, quit Codex and, in your terminal (not in Codex), restart that server from the shell where the key is set:
+
+```bash
+codex app-server daemon stop
+codex
+``` If you added a `jipup` server to `~/.codex/config.toml` before, remove it (`codex mcp remove jipup`): it takes the place of the plugin's.
 
 Update with `codex plugin marketplace upgrade jipup-skills`.
 
