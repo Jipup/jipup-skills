@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.2.0
+
+- `jipup-flows`: write a Jipup flow with the kit `@jipup/flows`, from the facts read for free (owners, saved criteria, segments, properties, secrets) and a plan the user agrees to; check it with `validate_flow` until it is valid; try it with `test_flow` on 1 to 3 records then up to 10, its cost approved first, nothing written; deploy a draft with `deploy_flow`, the manifest shown first; leave the approval to an owner or an admin in Jipup; create the properties it writes; switch it on with `activate_flow` after an explicit go-ahead; follow its runs, explain a record with `trace_crm_record`, change, resume or turn it off. Batch mode included (`select`, `prepare`, `keep`, `run`, `then`), with what the user approves at each step.
+- The entry skill routes a custom automation that no agent does to `jipup-flows`.
+
 ## 0.1.1
 
 - README: with Codex, restart its background server after setting the key (`codex app-server daemon stop`), or `jipup` stays `failed`.

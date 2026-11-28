@@ -16,6 +16,7 @@ Credits come from the workspace balance (`get_credit_balance`). A record is bill
 | `find_company_domain` | 2 credits | - |
 | `detect_job_change` | 3 credits | +3 credits |
 | `reverse_email` | 8 credits | - |
+| `reverse_phone` | 50 credits | - |
 | `verify_email` | 1 credit | - |
 | `find_people` | 1 credit per contact found | - |
 | `qualify_person` | 1 credit per person judged | - |
@@ -38,5 +39,5 @@ Check `find_enriched_contact` first: it is free, and a person already enriched i
 ## Free
 
 - Every tool of the Read scope: reads of Jipup and of the CRM, runs, events, credits, agents, audit, `get_qualification_taxonomy`.
-- Every CRM write tool: `add_crm_note`, `assign_crm_owner`, `attach_crm_company`, `create_crm_property`, `create_crm_record`, `create_crm_task`, `set_crm_lifecycle_stage`, `start_run`, `update_crm_record`. A write can start the workspace's realtime agents, which spend credits as usual (`triggerAgents: false` starts none).
+- Every CRM write tool: `add_crm_note`, `assign_crm_owner`, `attach_crm_company`, `create_crm_property`, `create_crm_record`, `create_crm_task`, `delete_crm_record`, `notify_slack`, `set_crm_lifecycle_stage`, `start_run`, `update_crm_record`. A write can start the workspace's realtime agents, which spend credits as usual (`triggerAgents: false` starts none).
 - A CRM agent run is priced by `estimate_agent_run` before `launch_agent_run`: there is no fixed price per run.

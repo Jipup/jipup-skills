@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.1.1"
+  version: "0.2.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -37,6 +37,7 @@ Answer in the user's language, and never type a long dash (U+2014) or an en dash
 | Find and merge duplicate contacts or companies, set up a duplicates agent, or settle (approve or reject) the duplicate suggestions waiting | [`jipup-duplicates`](../jipup-duplicates/SKILL.md) |
 | Fill empty fields (email, LinkedIn URL, job title, company page, website, SIREN), on a few records or many, once or with an enrichment agent: Jipup finds the values | [`jipup-complete-records`](../jipup-complete-records/SKILL.md) |
 | Check that agents, runs, webhooks and credits are healthy, count the suggestions waiting and since when, find why a run failed, or be alerted when one fails | [`jipup-health`](../jipup-health/SKILL.md) |
+| Have their own automation run by itself (on new contacts, a job change, a schedule, or each week over a segment, sorted and capped per owner), with their conditions and steps, when no agent does it: write, try and switch on a flow | [`jipup-flows`](../jipup-flows/SKILL.md) |
 | One lookup (the email of one person, one LinkedIn profile, one company) | Stay here: `find_enriched_contact` first (free), then the matching tool |
 | Understand why a record got a verdict, an owner, a task, a note or a value (a lead routed to the wrong person, a task that never came, what a flow did with an event) | Stay here: section 6b, `trace_crm_record` |
 | Understand what Jipup can do | Stay here: summarize section 3 and the overview, then propose one first step |
@@ -48,7 +49,7 @@ If the skill to load is not installed, keep to the rules of this page and the de
 ## 3. Tools or an agent
 
 - **One-off, small volume, in the conversation**: the tools (lookups, judgements, CRM reads and writes), under the discipline of section 4.
-- **Recurring, large volume, or on a schedule**: a Jipup CRM agent, which runs in Jipup without the conversation. `list_agent_catalog` lists what can be created; `create_agent` creates it inactive; `estimate_agent_run` prices a run; `launch_agent_run` runs it (the first run stops at a few records until one has finished); `set_agent_active` turns on its automatic runs.
+- **Recurring, large volume, or on a schedule**: a Jipup CRM agent, which runs in Jipup without the conversation; or, when no agent does what the user wants, a flow (`jipup-flows`). `list_agent_catalog` lists what can be created; `create_agent` creates it inactive; `estimate_agent_run` prices a run; `launch_agent_run` runs it (the first run stops at a few records until one has finished); `set_agent_active` turns on its automatic runs.
 
 Propose the one that fits, with the reason, and let the user choose. Past a few hundred records, or for a job to run again every week, recommend an agent.
 
@@ -99,6 +100,8 @@ When the user asks why something happened to a record (this verdict, this owner,
 - A property is created once, with `create_crm_property`: `created: false` means it was already there with that type, which is normal. `property_conflict` means one exists with another type: stop and ask.
 - `create_crm_record` looks for the record first and answers `created: false` with the id it found.
 - Notes and tasks go through `add_crm_note` and `create_crm_task`; a contact's primary company through `attach_crm_company`.
+- A contact is deleted only when the user asked for deletions, with `delete_crm_record` (HubSpot contacts): `dryRun: true` first, show who would go, then delete once they agree. `record_has_deal` and `recent_activity` are refusals to relay, never to work around.
+- A Slack message goes through `notify_slack`: to a channel, to a CRM owner in a private message, else the default channel. `dryRun` shows it first; `recipient.fallbackReason` says when the owner could not be reached.
 - Every write carries a `reason` in the user's language and an `idempotencyKey` built from what makes it unique (`<task>:<object>:<id>:<tool>`); a key holds forever, never reuse it for another write. A flow that handles an event starts every key of the passage with the event id (`<event id>:person`, `:company`, `:owner`, `:task`), judgements included: a retry then pays and writes nothing twice, and `trace_crm_record` finds the passage with `keyPrefix`.
 
 ## 8. Form
@@ -152,6 +155,7 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `find_people` | Enrichment |
 | `detect_job_change` | Enrichment |
 | `reverse_email` | Enrichment |
+| `reverse_phone` | Enrichment |
 | `verify_email` | Enrichment |
 | `create_agent` | Agents |
 | `estimate_agent_run` | Agents |
@@ -167,3 +171,5 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `create_crm_task` | CRM write |
 | `add_crm_note` | CRM write |
 | `attach_crm_company` | CRM write |
+| `delete_crm_record` | CRM write |
+| `notify_slack` | CRM write |

@@ -21,6 +21,7 @@ The skills tell the agent how to use Jipup safely:
 | `jipup-health` | A free, read-only check of agents, runs, reviews, webhooks and credits, and an alert in Slack when an agent run fails. |
 | `jipup-qualify-and-route` | Qualifies new contacts or a segment against your personas and ICP, then writes a fit property, assigns owners without taking a lead from anyone, adds tasks and notes. |
 | `jipup-backfill` | Runs a recipe over a whole segment in batches of 100, under one credit cap, and resumes in a new conversation without paying twice. |
+| `jipup-flows` | Writes your own automation as a Jipup flow (one TypeScript file with the kit `@jipup/flows`), checks it, tries it on real records without writing anything, deploys it for a person of your workspace to approve, then switches it on: on new contacts, job changes, a schedule, or each week over a segment. |
 
 ## Install
 
