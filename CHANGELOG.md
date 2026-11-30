@@ -2,6 +2,13 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.3.0
+
+- `jipup-flows` knows the whole vocabulary of the flows: the new blocks (`verifyEmail`, `reversePhone`, `findLinkedinCompany`, `scrapeLinkedinCompany`, `enrichLegal`, `findCompanyDomain`, `detectJobChange`, `setLifecycleStage`, `attachCompany`, `findPeople`, `createRecord`), `j.search` on a record (one page, 3 per record, free), `forEach` on a step (40 elements, one level, no condition per element), the `on:` target (a record the run obtained), and the daily cap of creations (`maxCreatesPerDay`).
+- Three recipes in `jipup-flows/references/patterns.md`: find the people of a company then create the missing ones, emails checked; the account view (`j.search` of the other records, then a decision); and how to wait days without a wait block (a date written on the record, a batch flow every day on the records whose date has come).
+- A flow that creates records is approved like one that deletes them: only when the user asked for new records, with the daily cap said before writing the file, a low cap for a start, and the HubSpot bill of new contacts.
+- The entry skill routes the prospecting, account view and follow-up automations to `jipup-flows`.
+
 ## 0.2.0
 
 - `jipup-flows`: write a Jipup flow with the kit `@jipup/flows`, from the facts read for free (owners, saved criteria, segments, properties, secrets) and a plan the user agrees to; check it with `validate_flow` until it is valid; try it with `test_flow` on 1 to 3 records then up to 10, its cost approved first, nothing written; deploy a draft with `deploy_flow`, the manifest shown first; leave the approval to an owner or an admin in Jipup; create the properties it writes; switch it on with `activate_flow` after an explicit go-ahead; follow its runs, explain a record with `trace_crm_record`, change, resume or turn it off. Batch mode included (`select`, `prepare`, `keep`, `run`, `then`), with what the user approves at each step.

@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -37,7 +37,7 @@ Answer in the user's language, and never type a long dash (U+2014) or an en dash
 | Find and merge duplicate contacts or companies, set up a duplicates agent, or settle (approve or reject) the duplicate suggestions waiting | [`jipup-duplicates`](../jipup-duplicates/SKILL.md) |
 | Fill empty fields (email, LinkedIn URL, job title, company page, website, SIREN), on a few records or many, once or with an enrichment agent: Jipup finds the values | [`jipup-complete-records`](../jipup-complete-records/SKILL.md) |
 | Check that agents, runs, webhooks and credits are healthy, count the suggestions waiting and since when, find why a run failed, or be alerted when one fails | [`jipup-health`](../jipup-health/SKILL.md) |
-| Have their own automation run by itself (on new contacts, a job change, a schedule, or each week over a segment, sorted and capped per owner), with their conditions and steps, when no agent does it: write, try and switch on a flow | [`jipup-flows`](../jipup-flows/SKILL.md) |
+| Have their own automation run by itself (on new contacts, a job change, a schedule, or each week over a segment, sorted and capped per owner), with their conditions and steps, when no agent does it: find the decision makers of target companies and create the missing ones, look at the rest of the account before deciding, follow up days later; write, try and switch on a flow | [`jipup-flows`](../jipup-flows/SKILL.md) |
 | One lookup (the email of one person, one LinkedIn profile, one company) | Stay here: `find_enriched_contact` first (free), then the matching tool |
 | Understand why a record got a verdict, an owner, a task, a note or a value (a lead routed to the wrong person, a task that never came, what a flow did with an event) | Stay here: section 6b, `trace_crm_record` |
 | Understand what Jipup can do | Stay here: summarize section 3 and the overview, then propose one first step |

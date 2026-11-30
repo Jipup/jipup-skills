@@ -1,6 +1,6 @@
 # Writing a flow
 
-What a flow file holds, what Jipup refuses, every block, the expressions, batch mode, and the refusals you will meet. The full reference is on https://docs.jipup.com/flow-kit and the pages it links.
+What a flow file holds, what Jipup refuses, every block, the lists (`j.search`, `forEach`, `on:`), the expressions, batch mode, and the refusals you will meet. The recipes of three common flows (find then create, account view, wait): [patterns.md](patterns.md). The full reference is on https://docs.jipup.com/flow-kit and the pages it links.
 
 ## The file
 
@@ -48,6 +48,7 @@ The file holds only:
 | `trigger` or `triggers` | One trigger, or a list of up to 10 |
 | `creditsPerRunMax` | Required: the most a run may spend; the run stops before going over |
 | `maxRecordsPerDay` | Optional: records per day on its event triggers, 200 by default |
+| `maxCreatesPerDay` | Optional: records `j.createRecord` may create a day (Paris time), 200 by default, 1 to 10,000; a record found does not count |
 | `domains` | The only hosts `j.http` may call, each one called by a step |
 | `properties` | Up to 20 CRM properties the flow writes: listed at approval, **not created by Jipup**: create each one once with `create_crm_property` before activating |
 | `run(c, j, ev)` | The work on each record |
@@ -61,44 +62,67 @@ The file holds only:
 | `onSchedule("0 8 * * 1", { timezone: "Europe/Paris", select: { segmentId: "105" } })` | On a schedule (cron), over the records of a segment |
 | `onManual()` | Only by hand (`launch_agent_run`) |
 
-Event triggers run by micro-batches of 60 seconds, at most `maxRecordsPerDay` records a day. A write of the flow itself never starts it again.
+`contact.updated` and `company.updated` carry the changes of the CRM's **standard properties only** (the list is on each event's page of the docs): a `where` on a custom property never holds, the flow never starts. Event triggers run by micro-batches of 60 seconds, at most `maxRecordsPerDay` records a day. A write of the flow itself never starts it again.
 
 ## In `run`: steps, outputs, control
 
-- A step is `j.block("name", c, { settings })`, or `j.block("name", { settings })` for `slack` and `http`. Its name is unique in the flow.
+- A step is `j.block("name", c, { settings })`, or `j.block("name", { settings })` for `slack`, `http` and `search`. Its name is unique in the flow.
 - `const x = j.block(...)` binds its output for later steps, in TypeScript's block scope.
 - `if` / `else if` / `else`, and `return;` to end the record as done.
-- `c` is the working record: `c.email`, `c.firstName`, `c.lastName`, `c.fullName`, `c.jobTitle`, `c.linkedinUrl`, `c.mobilePhone`, `c.companyName`, `c.ownerId`, `c.ownerEmail`, `c.createdAt`, `c.company.name`, `.domain`, `.country`, `.region`, `.industry`, `.employees`, any CRM property as `c.crm.<name>` and `c.company.crm.<name>`. Every CRM value is a text, empty when missing.
+- `c` is the working record: `c.id`, `c.email`, `c.firstName`, `c.lastName`, `c.fullName`, `c.jobTitle`, `c.linkedinUrl`, `c.mobilePhone`, `c.companyName`, `c.ownerId`, `c.ownerEmail`, `c.createdAt`, `c.company.id`, `.name`, `.domain`, `.country`, `.region`, `.industry`, `.employees`, any CRM property as `c.crm.<name>` and `c.company.crm.<name>`. Every CRM value is a text, empty when missing. **A flow runs on companies only when one of its triggers is `onCrmEvent("company.created")` or `onCrmEvent("company.updated")`**; any other flow, `onManual()` alone included, runs on contacts, and a company id given to `test_flow` or a run is looked up among contacts. For a flow of companies launched by hand, add a `company.updated` trigger with a `where` on a standard property the user ticks, such as `hs_is_target_account`, next to `onManual()`. On a flow of companies, `c` is the company: its properties are under `c.crm`, and `c.company.id` is its own id.
+- The company enrichments fill fields the CRM read never gives, empty until a step fills them: `c.company.linkedinUrl`, `.website`, `.headcount` (LinkedIn's, next to `.employees`, the CRM's), `.address`, `.zip`, `.city`, `.siren`, `.siret`, `.ape`, `.legalForm`. A value the CRM keeps in a property of its own is read under `c.company.crm` (or `c.crm` on a company), for example `c.crm.linkedin_company_page`.
 - An enrichment fills `c` in memory for the next steps; nothing reaches the CRM without a write block.
 - `ev` is the event that started the run (`ev.type`, `ev.data`), absent on a schedule.
 - `onError: "continue"` in a step's settings lets the record go on past that step's failure.
 
 ## Refused
 
-Loops (`for`, `while`, `.map`, `.forEach`), functions (declared or arrow), `await`, `let` and assignments, `try` / `catch`, classes, any import other than the kit, `import()`, `require`, `process`, `globalThis`, `fetch`, `eval`, `Function`, JavaScript methods on values (`.toLowerCase()`), template literals with `${}` (write `{{ }}` in a plain string), `?.`, `a ? b : c`, computed keys, a block inside a condition, a step name used twice, `in` in code (write `contains(list, x)`), a domain called but not declared or declared but never called, a secret outside `j.http`, a write in `prepare`. Each refusal comes with its line and what to write instead.
+Loops (`for`, `while`, `.map`, `.forEach`: repeat a step with the `forEach` setting instead, below), functions (declared or arrow), `await`, `let` and assignments, `try` / `catch`, classes, any import other than the kit, `import()`, `require`, `process`, `globalThis`, `fetch`, `eval`, `Function`, JavaScript methods on values (`.toLowerCase()`), template literals with `${}` (write `{{ }}` in a plain string), `?.`, `a ? b : c`, computed keys, a block inside a condition, a step name used twice, `in` in code (write `contains(list, x)`), a domain called but not declared or declared but never called, a secret outside `j.http`, a write in `prepare`, a 4th `j.search` in a record, a `forEach` inside a `forEach` or one whose list comes from `item`, an `if` in a `forEach` step or one that reads `item`, a `forEach` on an enrichment without `item` in its settings, an `on:` target the run did not obtain. Each refusal comes with its line and what to write instead.
 
 ## Blocks
 
 | Block | Does | Paid | Needs on `c` | Returns |
 |---|---|---|---|---|
+| `getRecord` | Reads the record again with more `properties` | no | | the record |
+| `search` | Searches records of the CRM: `object`, `segmentId` or `filters` / `filterGroups`, `properties`, `limit` (25, 100 at most); 3 per record | no | | `{ results, total, truncated }`, each result `{ id, name, url, properties }` |
 | `reverseEmail` | Finds the person behind the email | yes | `email` | `{ found }`, fills the name, job title, URL, company |
+| `reversePhone` | Finds the person behind the number (`phone`, `country` to give another one) | yes | `c.mobilePhone`, or the `phone` setting | `{ found }`, fills the name, job title, URL, company |
 | `findLinkedinProfile` | Finds the LinkedIn URL | yes | names, company | `{ found, url }`, fills `linkedinUrl` |
 | `scrapeLinkedinProfile` | Reads the profile | yes | `linkedinUrl` or names and company | `{ found, jobTitle, companyName }` |
-| `enrichContact` | Professional email and mobile (`type`: `email`, `phone`, `both`) | yes | names | `{ email, mobile }`, fills them |
+| `enrichContact` | Professional email and mobile (`type`: `email`, `phone`, `both`); with `forEach`, of each person of a list | yes | names, and company, domain or URL | `{ email, mobile }`, fills them; with `forEach`, each element completed |
+| `verifyEmail` | Checks the email can receive mail, sends nothing (`email` to give another one); with `forEach`, each email of a list | yes | `c.email`, or the `email` setting | `{ emailStatus, emailFlags, verifiedAt }`; with `forEach`, each element completed |
+| `findLinkedinCompany` | Finds the company's LinkedIn page | yes | company name, domain or website | `{ found, url }`, fills `company.linkedinUrl` |
+| `scrapeLinkedinCompany` | Reads the company's LinkedIn page | yes | `company.linkedinUrl`, or its name or domain | `{ found, industry, headcount, domain, website, description }`, fills `company.*` |
+| `enrichLegal` | French legal data (`siren` or `siret` to give them); several matches: `needsReview` and `candidates`, nothing billed | yes | company name, or a SIREN or SIRET | `{ found, needsReview, siren, siret, ape, legalForm, ... }`, fills `company.siren`... |
+| `findCompanyDomain` | Finds the company's website and domain from its name | yes | company name | `{ found, domain, website, scope, evidence }`, fills `company.domain`, `company.website` |
+| `detectJobChange` | Compares the CRM's company and title with the profile today; emits no event | yes | names, company | `{ found, jobChange, newCompany, newJobTitle, previousCompany, previousJobTitle }` |
+| `findPeople` | The people of the record's company, persona by persona (`personas`: 1 to 4, `titles` or `booleanQuery`, `maxContacts` 1 to 10, 3 by default; `mode`, `countries`, `companyLinkedinUrl`, `domain`) | yes, 1 per person found | company page, domain or website | `{ results, total, companyLinkedinUrl }`, each person without email nor phone |
 | `qualifyPerson` | Judges the job title (`criteria` or `fromAgentId`) | yes | `jobTitle` | `{ fit, qualified, reason, persona, level, department }` |
 | `qualifyCompany` | Judges the company (`criteria` or `fromAgentId`, `completeMissingFacts`) | yes | company name or domain | `{ fit, qualified, reason, segment }` |
 | `runPrompt` | A structured answer from a model (`model`, `instructions`, `context`, `outputSchema`) | yes | | the answer |
 | `score` | Adds the points of the rules that hold, picks a tier (`rules`, `tiers`) | no | | `{ points, tier, explanation }` |
 | `route` | Picks the owner: `rules`, `accountFirst`, `fallback` (`pool` and `key`, or `owner`), `onlyIfUnassigned`, `assign` | no | | `{ id, email, name, source, rule, assigned }` |
-| `updateRecord` | Writes `values` | no | | nothing |
+| `updateRecord` | Writes `values` (`null` empties a property) | no | | nothing |
 | `assignOwner` | Sets the owner (`ownerId`, `ownerEmail`, or `ownerPool` and `poolKey`) | no | | nothing |
 | `addNote` | A note (`text`) | no | | nothing |
 | `createTask` | A task (`subject`, `dueAt`, `body`, `ownerEmail` or `ownerId`; the record's owner by default) | no | | nothing |
+| `setLifecycleStage` | Moves to a `stage` (value or label), forward only unless `allowBackward`; HubSpot | no | | `{ stage, previousStage, changed }` |
+| `attachCompany` | Makes `companyId` the contact's primary company; `c.company` becomes it | no | a contact | `{ company, previousCompany, alreadyAttached }` |
+| `createRecord` | Creates a contact or a company (`object`, `values`, `companyId` for a contact's company) unless it is there already | no | a value that is not empty | `{ id, created, found, outcome, matchedBy, name, url }` |
 | `deleteRecord` | Deletes the contact (`reason`); refused with a deal or recent activity | no | | nothing |
 | `slack` | A message to an owner (`to`, their email), a `channel`, or the default channel | no | | nothing |
 | `http` | Calls a declared domain in https, secrets as `{{secret:NAME}}` | no | | `{ status, body }` |
 
-Guard each paid block with an `if` on what it needs: a record without it fails the step, nothing billed. Owners are written by email or by their CRM id from `list_crm_owners`; a round robin takes 2 to 20 owners and a `key` (the rotation's name, Jipup keeps the counter).
+Guard each paid block with an `if` on what it needs: a record without it fails the step (`missing_input`), nothing billed. Owners are written by email or by their CRM id from `list_crm_owners`; a round robin takes 2 to 20 owners and a `key` (the rotation's name, Jipup keeps the counter). An enrichment fills `c` **in memory only**: write what it found with `j.updateRecord`, or it is lost at the end of the record. A list in a template (`"{{item.emailFlags}}"`) renders as text, `[]` when empty: write `"{{join(item.emailFlags, ', ')}}"`, or leave it out. An email or mobile lookup on a person nothing confirms (no profile found) may return someone else with the same name: write a found value over an existing one only after a step that confirms the person, such as `j.detectJobChange` with `jobChange: "unchanged"` or a profile read.
+
+`j.createRecord` looks for the record before creating it (a contact by email, LinkedIn URL, then first and last name at the company; a company by domain, LinkedIn page, name): one already there comes back `found: true` with its id, never twice. It respects the workspace's switch for HubSpot contact creation (`creation_disabled`), and the flow's daily cap (`creation_cap`).
+
+## Lists: `j.search`, `forEach`, `on:`
+
+- **`j.search`** returns one page of records: 25 by default, 100 at most, no cursor (for every match, a batch flow). **3 per record** at most, all branches counted, free. On HubSpot, the contacts of a company are searched by `hs_email_domain` (the associated company is a hidden property the search refuses). On ActiveCampaign, a segment or one exact email only.
+- **`forEach: "<list>"`** repeats a step once per element, `item` in its settings and texts, **40 elements at most** (past them the first 40, said in the trace). It takes a list as an expression string: `"found.results"`, `"people.results"`, or the output of an earlier `forEach` step (`"emails"`). It returns one output per element (`null` for an element that failed). Blocks that take it: `updateRecord`, `assignOwner`, `addNote`, `createTask`, `setLifecycleStage`, `attachCompany`, `createRecord`, `runPrompt`, `slack`, `http`, and `enrichContact` and `verifyEmail` with `item` in their settings (each element comes back completed: `email` and `mobile`, or `emailStatus` and `emailFlags`). One level; no `if` in the step nor reading `item`; each element has its own idempotency key and credit hold; a resume replays only the elements not done.
+- **`on: { object, id }`** sends a write to another record than `c`: `updateRecord`, `assignOwner`, `addNote`, `createTask`, `setLifecycleStage`, `attachCompany`. The id must name a record the run obtained: a `j.search` result (`"{{found.results[0].id}}"`, or `"{{item.id}}"` with `forEach: "found.results"`), a record `j.createRecord` created or found (`"{{made.id}}"`, or `"{{item.id}}"` with `forEach: "made"`), or the company of `c` (`"{{c.company.id}}"`, `object: "company"`). Anything else is refused. The approval screen says the flow "also writes to other records than the flow's".
+- The list functions work on these lists in record mode too: `count`, `pluck`, `join`, `groupBy`. There is no filter function: filter in the `filters` of the search that gives the list.
 
 ## Expressions and templates
 
@@ -140,7 +164,7 @@ export default defineFlow({
 
 ## Limits
 
-50 steps per flow, 5 minutes per record (its waits included), 3 runs of flows at once in a workspace (a dry run included), 10 records per dry run, 200 records per day on event triggers unless `maxRecordsPerDay` says otherwise, 10,000 records per batch run, and the credit cap of each run.
+50 steps per flow, 5 minutes per record (its waits included, the elements of a `forEach` one after the other), 3 runs of flows at once in a workspace (a dry run included), 10 records per dry run, 200 records per day on event triggers unless `maxRecordsPerDay` says otherwise, 3 `j.search` per record, 40 elements per `forEach`, 200 creations a day per flow unless `maxCreatesPerDay` says otherwise, 4 personas per `j.findPeople`, 10,000 records per batch run, and the credit cap of each run. A flow never waits: to act days later, see the wait pattern in [patterns.md](patterns.md).
 
 ## Refusals and failures you will meet
 
@@ -155,3 +179,9 @@ export default defineFlow({
 | `invalid_owner` | An owner email or id is not an active owner | Check with `list_crm_owners` |
 | `secret_not_linked` | The secret is not linked to that domain | An owner or admin links it on the secrets page |
 | A step failed past the credit cap or the 5 minutes | The run stopped there | Estimate and launch again with `resumeRunId`: the steps that succeeded are not paid again |
+| `creation_cap` on a `createRecord` step | The flow created its `maxCreatesPerDay` today | The rest waits for tomorrow; raise the cap only on the user's word, in a new version |
+| `creation_disabled` | HubSpot contact creation is switched off on Jipup | Say so; companies are still created |
+| A 4th `j.search` refused | 3 searches per record | Ask more of one search (`filterGroups`, `properties`) |
+| `on:` refused | The id does not come from the run | Target a `j.search` result, a `j.createRecord` output, or `c.company.id` |
+| `forEach` refused on an enrichment | It names no `item`: it would pay the lookup of `c` again | Give its input from `item` (`email: "{{item.email}}"`) |
+| A record stops at a `forEach` past the 5 minutes | Too many elements, each enriched | Fewer `maxContacts`, or a batch flow |

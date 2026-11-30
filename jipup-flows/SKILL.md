@@ -1,9 +1,9 @@
 ---
 name: jipup-flows
-description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, the human approval in Jipup, activate_flow, and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"build me a workflow\", \"write a flow\", \"automatise ce scénario\", \"crée un flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\"."
+description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, the human approval in Jipup, activate_flow, and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"build me a workflow\", \"write a flow\", \"automatise ce scénario\", \"crée un flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\"."
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -17,7 +17,13 @@ Read the [entry skill](../jipup/SKILL.md) first if it is not loaded: its section
 
 - **A prebuilt agent does it** (job changes, duplicates, filling empty fields, enrichment, contacts without a company): propose the agent first (`list_agent_catalog`), it needs no code. The other Jipup skills set them up.
 - **Once, in this conversation**: the tools are enough (the other skills).
-- **A flow** when the user wants their own logic to run by itself: their conditions, several steps, branches, an event or a schedule, a weekly batch sorted and capped per owner, a call to another tool with a key.
+- **A flow** when the user wants their own logic to run by itself: their conditions, several steps, branches, an event or a schedule, a weekly batch sorted and capped per owner, a call to another tool with a key, the people of a company found and created in the CRM, a look at the rest of the account before deciding, a follow-up days later.
+
+Three requests come back often; each has its recipe in [references/patterns.md](references/patterns.md), read it when the request is one of them:
+
+1. **Find, then create what is missing**: the decision makers of a company (`j.findPeople`), their emails found and checked, created in the CRM attached to the company (`j.createRecord` with `forEach`).
+2. **Account view**: the other records of the account (`j.search`), then a decision on them, and writes on those records (`on:`).
+3. **Wait**: there is no wait block. A flow writes a date on the record; a batch flow every day takes the records whose date has come.
 
 ## 1. What it needs
 
@@ -39,8 +45,10 @@ Before writing a line, read what the flow will name, so that nothing in it is gu
 | A model for `runPrompt` | `list_llm_models` |
 | Slack, the CRM, the balance | `get_workspace_overview`, `get_credit_balance` |
 | Event types and what their data holds | `list_event_types` |
+| What a `j.search` of the flow will return | `search_crm_records` with the same filters, on a real company of the user |
+| A company to try a flow of companies on | `search_crm_records` with `object: "company"` |
 
-Then say back the flow in plain words, step by step, with its trigger, what it writes, what it deletes, what it sends, and its credit cap, and get the user's agreement on that plan before writing the file.
+Then say back the flow in plain words, step by step, with its trigger, what it writes, what it creates, what it deletes, what it sends, the other records it writes on, and its credit cap, and get the user's agreement on that plan before writing the file.
 
 ## 3. Write the file
 
@@ -49,7 +57,9 @@ Write `flows/<name>.flow.ts` in the user's project (or where they say). The shap
 - one import from `"@jipup/flows"`, constants of literals, one `export default defineFlow({...})`;
 - `name`, `trigger` (or `triggers`), `creditsPerRunMax` (required), and `run(c, j, ev)` with only `j.*` steps, `const x = j.block(...)`, `if` / `else`, `return`;
 - every step has a unique name, in the user's language: it is what the trace and the approval screen show;
-- texts the flow writes into the CRM or sends on Slack are in the user's language, plain, without long dashes, en dashes or emoji, and never name a data provider.
+- texts the flow writes into the CRM or sends on Slack are in the user's language, plain, without long dashes, en dashes or emoji, and never name a data provider;
+- an enrichment fills `c` in memory only: what the user wants kept in the CRM is written by `j.updateRecord`;
+- lists come from `j.search` and `j.findPeople`; a step repeats over a list with `forEach` (40 elements, one level, no `if` per element), and writes on a record the run obtained with `on:`.
 
 The package `@jipup/flows` gives the editor the types (`npm install --save-dev @jipup/flows` where it is published). Jipup does not need it: `validate_flow` is the reference.
 
@@ -58,16 +68,18 @@ The package `@jipup/flows` gives the editor the types (`npm install --save-dev @
 Call `validate_flow` with the whole file on every draft. It is free and runs nothing.
 
 - `valid: false`: fix each refusal at its line, with what it says to write instead, and call again. Never work around a refusal with another construction that hides the same thing.
-- `valid: true`: read the `manifest` and say it in plain words: triggers, bricks and their scopes, what it writes, deletes and sends, outgoing calls and their secrets, the credit cap. `pendingBricks` lists blocks Jipup cannot run yet: the flow validates but will not run; say so.
+- `valid: true`: read the `manifest` and say it in plain words: triggers, bricks and their scopes, what it writes, deletes and sends, outgoing calls and their secrets, the credit cap; and when present, `creates` (the steps that create, the objects, `perDay`), `otherRecords` (steps that write on other records), `searches`, and `forEach` (the steps repeated, 40 elements at most). `pendingBricks` lists blocks Jipup cannot run yet: the flow validates but will not run; say so.
 
 ## 5. Try it: the dry run
 
 `test_flow` runs the flow on up to 10 real records: judgements, lookups and `runPrompt` run for real and **are billed** (under `creditsPerRunMax`); every write, deletion and Slack message is simulated (`simulated: true`); nothing is written, deleted, sent, or emitted as an event.
 
-1. Say what it may cost (the paid blocks times the records, [prices](../jipup/references/prices.md)) and get a go-ahead.
+1. Say what it may cost (the paid blocks times the records, [prices](../jipup/references/prices.md); a `forEach` step times its elements, `j.findPeople` the sum of its `maxContacts`) and get a go-ahead.
 2. Start on 1 to 3 records the user picks (`recordIds`), or a small segment; then up to 10.
 3. It waits up to 45 seconds; `status: running` is read again with `get_flow_test`.
 4. Show per record each step and what it would have done, as a short table, and the credits billed. A step that failed says why: fix the file, validate, try again.
+
+Find People, the email lookups and checks are real in a dry run; `j.createRecord` creates nothing (`outcome: would_create`, no id), and a write `on:` such a record has nothing to simulate. `j.search` reads for real, free. A flow of companies is tried on company ids.
 
 A batch flow tried without `recordIds` nor `segmentId` takes the first 10 records of its `select` and runs its four parts on them, `then` included under `lot`. A round robin with `assign: false` gives each record the turn of its position in the batch: the dry run shows the owners the real run gives those records.
 
@@ -106,7 +118,7 @@ A draft is refused (`invalid_transition`) while the approval is required. A sche
 
 | Moment | What they agree to |
 |---|---|
-| Before writing | The plan in plain words: trigger, steps, writes, deletions, messages, credit cap |
+| Before writing | The plan in plain words: trigger, steps, writes, creations and their daily cap, deletions, messages, other records written on, credit cap |
 | Before `test_flow` | The credits the dry run may bill, and the records it runs on |
 | Before `deploy_flow` | The manifest of the version |
 | In Jipup | The version itself, approved by an owner or an admin (never by you) |
@@ -114,7 +126,9 @@ A draft is refused (`invalid_transition`) while the approval is required. A sche
 | Before `launch_agent_run` | The estimate of a run by hand |
 | Before `retire_flow_version` | Turning the flow off |
 
-A deletion (`j.deleteRecord`) goes into a flow only when the user asked for deletions in their own words; Jipup refuses to delete a contact with a deal or a recent sales activity. A secret is entered by an owner or an admin on the flow secrets page in Jipup (`list_flow_secrets` says how): never ask for a key in the conversation, and never write one in the file.
+A deletion (`j.deleteRecord`) goes into a flow only when the user asked for deletions in their own words; Jipup refuses to delete a contact with a deal or a recent sales activity.
+
+A creation (`j.createRecord`) is approved like a deletion: it goes into a flow only when the user asked for new records in their own words. Before writing it, say that the flow **creates up to N records a day** (`maxCreatesPerDay`: propose a low number for a start, 200 when left out), that each one is looked for first so as never to be a duplicate, that new contacts may count on their HubSpot bill (marketing contacts), and which company they are attached to. Raise the cap only on their word, in a new version. The approval screen shows it in red, like a deletion. A secret is entered by an owner or an admin on the flow secrets page in Jipup (`list_flow_secrets` says how): never ask for a key in the conversation, and never write one in the file.
 
 ## Tools and scopes
 
@@ -147,3 +161,4 @@ A deletion (`j.deleteRecord`) goes into a flow only when the user asked for dele
 | `launch_agent_run` | Agents |
 | `stop_agent_run` | Agents |
 | `create_crm_property` | CRM write |
+| `search_crm_records` | Read |
