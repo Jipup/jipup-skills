@@ -1,6 +1,6 @@
 # Flow patterns
 
-Three recipes the users of flows ask for most, each written as a flow you can adapt. Read [writing.md](writing.md) first for the rules of the file; these recipes only add what is particular to each pattern: the facts to read, the flow, what the user approves, and the pitfalls measured.
+The recipes the users of flows ask for most, each written as a flow you can adapt. Read [writing.md](writing.md) first for the rules of the file; these recipes only add what is particular to each pattern: the facts to read, the flow, what the user approves, and the pitfalls measured.
 
 ## 1. Find, then create what is missing
 
@@ -138,11 +138,123 @@ How it works:
 - **Act on a result** with `on:`: `found.results[0].id`, or each result with `forEach: "found.results"` and `id: "{{item.id}}"`. Only a record the run obtained may be a target; an id written by hand or read from a CRM property is refused.
 - **ActiveCampaign:** a search is a segment or one exact email only; the account view by domain is not possible there.
 
-**What the user approves:** the plan says which records the flow writes on besides its own (`on:`), and the approval screen shows "Also writes to other records than the flow's". The dry run needs a contact whose company really has a customer: ask the user for one, or prepare a pair of test records with them.
+**What the user approves:** the plan says which records the flow writes on besides its own (`on:`), and the flow's page in Jipup shows "Also writes to other records than the flow's". The dry run needs a contact whose company really has a customer: ask the user for one, or prepare a pair of test records with them.
 
-## 3. Wait, without a wait block
+## 3. Wait, then act: `j.wait`
 
-**When:** "follow up in 30 days", "relance-le dans 3 mois s'il n'a pas répondu", "remind the owner a week after the demo". A flow does not wait: a record has 5 minutes, and there is no delay block yet. Two flows do it instead, with a date on the record as the memory.
+**When:** "follow up in 3 days if nobody took this contact", "relance-le dans une semaine s'il n'a pas répondu", "remind the owner two days before the meeting". `j.wait` pauses the record from 1 hour to 90 days, in Jipup, without occupying a run; `unless` ends it early.
+
+**Read first, for free:** the owners who share the work and the manager (`list_crm_owners`), and the property that says the thing happened (an owner, a reply, a stage).
+
+```ts
+import { defineFlow, onCrmEvent } from "@jipup/flows";
+
+const SALES = ["ana@acme.com", "bob@acme.com"];
+
+export default defineFlow({
+  name: "Contacts still without an owner",
+  trigger: onCrmEvent("contact.created"),
+  creditsPerRunMax: 0,
+  run(c, j) {
+    const waited = j.wait("three days for an owner", c, { days: 3, unless: "c.ownerId" });
+    if (waited.waited == "condition") return;
+    const owner = j.route("round robin", c, { fallback: { pool: SALES, key: "no-owner" }, onlyIfUnassigned: true });
+    j.slack("warn the manager", { to: "manager@acme.com", text: "{{c.fullName}} had no owner after 3 days: given to {{owner.email}}.", onError: "continue" });
+  },
+});
+```
+
+How it works:
+
+- **`unless` tests a value.** An empty CRM field reads `""`: `unless: "c.ownerId"` holds once there is an owner; `"c.ownerId != null"` already holds without one, and the record would never wait (measured on 30/11/2026). It is checked on arrival and once a day.
+- **`waited`** says why the record went on: `"condition"`, `"elapsed"`, or `"date_passed"` for an `until` already past.
+- **The record is read again** when it wakes: the steps after the wait see the CRM of that day. Values found before the wait without being written stay in those steps' outputs only.
+- **One event per record.** While a record waits, a new event on it is ignored (`already_waiting`): a record changed five times is not started five times.
+
+**What the user approves:** the plan says how long the record waits, what ends the wait early, and what happens after; that a flow turned off cancels the waits, and that a flow paused in Jipup drops the waits that end during the pause. The dry run does not wait: it shows what would follow.
+
+## 4. Ask a person first: `j.approve`
+
+**When:** "ask the account's owner before creating the contacts", "demande validation au manager avant de supprimer", "let the team decide in #sales". The record pauses until a person answers, then follows the answer.
+
+**Read first, for free:** whether Slack is connected (`get_workspace_overview`): without it, the request waits in Jipup only. Who answers: the record's owner (`"{{c.ownerEmail}}"`), one email, or a channel id (`channel: "C0123ABCD"`, and `approvers` to say who in it may answer).
+
+```ts
+import { defineFlow, onCrmEvent, onManual, count } from "@jipup/flows";
+
+export default defineFlow({
+  name: "Decision makers created after the owner's approval",
+  triggers: [
+    onCrmEvent("company.updated", { where: "contains(ev.data.changes.properties, 'hs_is_target_account') && ev.data.changes.values.hs_is_target_account == 'true'" }),
+    onManual(),
+  ],
+  creditsPerRunMax: 100,
+  maxRecordsPerDay: 5,
+  maxCreatesPerDay: 20,
+  run(c, j) {
+    if (!c.ownerEmail) return;
+    const people = j.findPeople("decision makers", c, { personas: [{ name: "Leadership", titles: ["CEO", "Founder", "Directeur général", "Directrice générale"], maxContacts: 2 }] });
+    if (count(people.results) == 0) return;
+    const emails = j.enrichContact("their emails", c, { forEach: "people.results", type: "email", firstName: "{{item.firstName}}", lastName: "{{item.lastName}}", linkedinProfileUrl: "{{item.linkedinUrl}}", domain: "{{c.company.domain}}" });
+    const ok = j.approve("owner's approval", c, {
+      to: "{{c.ownerEmail}}",
+      text: "{{count(people.results)}} decision makers found at {{c.company.name}}: {{join(pluck(people.results, 'fullName'), ', ')}}. Create the missing ones?",
+      choices: ["Create", "Ignore"],
+      expiresInDays: 5,
+    });
+    if (ok.choice == "Create") {
+      j.createRecord("create the decision makers", c, { forEach: "emails", object: "contact", values: { email: "{{item.email}}", firstname: "{{item.firstName}}", lastname: "{{item.lastName}}" }, companyId: "{{c.company.id}}", reason: "Approved by {{ok.by}}", triggerAgents: false });
+    }
+  },
+});
+```
+
+How it works:
+
+- **The answer is a branch.** `ok.choice` is the label clicked, or `"expired"` after `expiresInDays`. Put what the answer decides inside `if (ok.choice == "...")`: an expiry then takes no branch, and nothing happens.
+- **The company fields of the question.** On a flow of companies, the name is `{{c.company.name}}`: a field the record does not have is refused at `validate_flow` (`{{c.name}}` gave an empty text before).
+- **Paid before, never again.** The lookups before the request are paid once; the wait and the answer cost nothing, and the record never pays them again when it wakes.
+- **The first answer wins**, from Slack, Jipup or the API; the Slack message is rewritten with it.
+
+**What the user approves:** in the plan, whom the flow asks, the question, each answer and what it does, the expiry and what an expiry does; with a creation or a deletion behind the answer, the same words as any creation (its daily cap) or deletion, plus « after the approval of ... ». Try both branches in the dry run (`answers: { "owner's approval": "Ignore" }`). Once it runs, the requests are the user's to answer: never `resolve_review` without their answer for that request.
+
+## 5. Remember: once per account
+
+**When:** "warn the owner once a month per account", "une seule alerte par compte", "count how many times this company came back", "don't send it twice". The flow's memory keeps keys outside the CRM, for the flow alone, every version together.
+
+```ts
+import { defineFlow, onEvent } from "@jipup/flows";
+
+export default defineFlow({
+  name: "One job change alert per account and per month",
+  trigger: onEvent("job_change.detected", { where: "ev.data.kind in ['company_change', 'promotion']" }),
+  creditsPerRunMax: 0,
+  run(c, j, ev) {
+    if (!c.company.id || !c.ownerEmail) return;
+    const month = j.remember("reserve this month's alert", c, { key: "alert-month:{{c.company.id}}", value: "{{c.fullName}}", onlyIfAbsent: true, ttlDays: 30 });
+    if (!month.written) {
+      j.remember("count the change held back", c, { key: "held:{{c.company.id}}", increment: 1, ttlDays: 90 });
+      return;
+    }
+    const held = j.recall("changes held back", c, { key: "held:{{c.company.id}}" });
+    j.slack("warn the owner", { to: "{{c.ownerEmail}}", text: "Job change at {{c.company.name}}: {{c.fullName}} is now {{ev.data.after.jobTitle}}. Other changes held back: {{coalesce(held.value, 0)}}.", onError: "continue" });
+    j.remember("reset the count", c, { key: "held:{{c.company.id}}", value: 0, ttlDays: 90 });
+  },
+});
+```
+
+How it works:
+
+- **Reserve, never recall then act.** A run works on several records at once: two contacts of one account would both find nothing with `j.recall`, and both act. `onlyIfAbsent: true` writes under a lock, and one record only gets `written: true`.
+- **The period is the key's life**: `ttlDays` from the write. An expired key is not found, and the next record reserves it again.
+- **`increment`** counts from 0, under the same lock, once even on a resume.
+- **The key names the scope**: `{{c.company.id}}` for an account, `{{c.ownerEmail}}` for a rep, a date for a day (`"{{today()}}"`).
+
+**What the user approves:** what the flow remembers and for how long, in words ("one alert per account every 30 days at most"). Emptying the memory (`clear_flow_memory`) makes the flow act again as if it had never noted anything: only on the user's word.
+
+## 6. Past 90 days, or a date the CRM shows
+
+**When:** a follow-up in 6 months, or a date the reps should see on the record. Two flows, with a date property as the memory (type `datetime`, created once with `create_crm_property`).
 
 **Flow A writes the date.** In the flow that decides the follow-up, write a datetime property the user creates once (`create_crm_property`, type `datetime`):
 
@@ -177,8 +289,8 @@ How it works:
 - **A batch run reads 10,000 records at most.** With more pending dates, propose an active list of the CRM ("follow up on is before today") and a record flow on a schedule over that list (`onSchedule(cron, { select: { segmentId } })`) instead of the batch.
 - Flow B may also judge, enrich or send a Slack message on the due records: same rules as any flow, its credit cap included.
 
-**What the user approves:** both flows, each with its plan, dry run, deployment, approval in Jipup and activation; say that flow B runs by itself every day once active, and what it writes. The dry run of flow B shows the records it would act on today among its first 10.
+**What the user approves:** both flows, each with its plan, dry run, deployment and activation (after the approval in Jipup, where the workspace requires one); say that flow B runs by itself every day once active, and what it writes. The dry run of flow B shows the records it would act on today among its first 10.
 
 ## Where the examples live
 
-The four example flows of Jipup (account prospecting, email hygiene, inbound by phone, account view) are on https://docs.jipup.com/flow-patterns, complete, ready to adapt.
+The example flows of Jipup (account prospecting, account view, wait for an owner, create after an approval, once a month per account, follow-up on a date, email hygiene, inbound by phone) are on https://docs.jipup.com/flow-patterns, complete, ready to adapt.

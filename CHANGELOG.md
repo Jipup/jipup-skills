@@ -2,6 +2,20 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.4.0
+
+- `jipup-flows` knows the control blocks: `j.wait` (1 hour to 90 days, `until` a date, `unless` checked once a day, an empty field tested by its value, never `!= null`), `j.approve` (a person asked on Slack and in Jipup, the answer as a branch, `"expired"` taking none) and the flow's memory (`j.recall`, `j.remember` with `onlyIfAbsent` to do something once per key, `increment` to count). Where they go (`run` of a record flow, 5 pauses per flow), what a paused or retired flow does with the records that wait, and the refusals they bring (`wait_too_long`, `pause_cap`, `records_waiting`, `review_closed`, `memory_full`).
+- Three recipes in `jipup-flows/references/patterns.md`: wait for an owner (`j.wait` with `unless`), create after the owner's approval (`j.approve` before `j.createRecord`), once a month per account (the memory). The date on the record and the daily batch stay, for a wait past 90 days or a date the CRM shows.
+- The entry skill routes "ask the owner before acting" and "once per account" to `jipup-flows`.
+- The plan of a flow that waits, asks or remembers says how long, whom, the question and each answer, the expiry, and what it keeps. A dry run tries each answer with `answers`. Requests are the user's to answer: `resolve_review` only with their answer for that request; `clear_flow_memory` and `cancelWaiting` only on their word.
+- A dry run has no event: `ev` is empty there, so a text built on `ev.data` shows blanks; the skill says so instead of reading it as a defect.
+
+## 0.3.1
+
+- `jipup-flows`: no approval in Jipup by default any more (since 30/11/2026). A deployed version is switched on with `activate_flow` on the user's explicit go-ahead; only where an owner or an admin turned the approval on (`approvalRequired: true` in `deploy_flow` and `get_flow`) does a draft wait for them to approve it on the flow's page.
+- `jipup-flows`: the plan of a flow that creates records says its daily cap in words ("up to 20 new contacts a day"), never only as `maxCreatesPerDay`, and the file carries that same cap: another number, even a lower one, is said and agreed again before `deploy_flow`.
+- `jipup-flows` repeats the rule of the entry skill at its top and in the plan: no long dash or en dash in any reply, headings and labels included.
+
 ## 0.3.0
 
 - `jipup-flows` knows the whole vocabulary of the flows: the new blocks (`verifyEmail`, `reversePhone`, `findLinkedinCompany`, `scrapeLinkedinCompany`, `enrichLegal`, `findCompanyDomain`, `detectJobChange`, `setLifecycleStage`, `attachCompany`, `findPeople`, `createRecord`), `j.search` on a record (one page, 3 per record, free), `forEach` on a step (40 elements, one level, no condition per element), the `on:` target (a record the run obtained), and the daily cap of creations (`maxCreatesPerDay`).

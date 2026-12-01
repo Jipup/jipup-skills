@@ -1,6 +1,6 @@
 # Writing a flow
 
-What a flow file holds, what Jipup refuses, every block, the lists (`j.search`, `forEach`, `on:`), the expressions, batch mode, and the refusals you will meet. The recipes of three common flows (find then create, account view, wait): [patterns.md](patterns.md). The full reference is on https://docs.jipup.com/flow-kit and the pages it links.
+What a flow file holds, what Jipup refuses, every block, the lists (`j.search`, `forEach`, `on:`), waiting, asking a person and remembering (`j.wait`, `j.approve`, `j.recall`, `j.remember`), the expressions, batch mode, and the refusals you will meet. The recipes of common flows (find then create, account view, wait, ask, remember): [patterns.md](patterns.md). The full reference is on https://docs.jipup.com/flow-kit and the pages it links.
 
 ## The file
 
@@ -112,6 +112,10 @@ Loops (`for`, `while`, `.map`, `.forEach`: repeat a step with the `forEach` sett
 | `deleteRecord` | Deletes the contact (`reason`); refused with a deal or recent activity | no | | nothing |
 | `slack` | A message to an owner (`to`, their email), a `channel`, or the default channel | no | | nothing |
 | `http` | Calls a declared domain in https, secrets as `{{secret:NAME}}` | no | | `{ status, body }` |
+| `wait` | Pauses the record: `days`, `hours` (1 hour to 90 days), or `until` a date; `unless` a condition checked once a day | no | | `{ waited }`: `"elapsed"`, `"condition"`, `"date_passed"` |
+| `approve` | Pauses the record until a person answers: `to` (an email, private message) or `channel` (a Slack id, `approvers` to restrict), `text`, `choices` (2 or 3), `expiresInDays` (7, 30 at most) | no | | `{ choice, by, at }`, `choice` the label or `"expired"` |
+| `recall` | Reads a `key` of the flow's memory; allowed in `prepare` | no | | `{ found, value, at }` |
+| `remember` | Writes a `key`: `value`, or `increment: 1`; `onlyIfAbsent` to reserve; `ttlDays` (365, 730 at most) | no | | `{ written, value, at, expiresAt }` |
 
 Guard each paid block with an `if` on what it needs: a record without it fails the step (`missing_input`), nothing billed. Owners are written by email or by their CRM id from `list_crm_owners`; a round robin takes 2 to 20 owners and a `key` (the rotation's name, Jipup keeps the counter). An enrichment fills `c` **in memory only**: write what it found with `j.updateRecord`, or it is lost at the end of the record. A list in a template (`"{{item.emailFlags}}"`) renders as text, `[]` when empty: write `"{{join(item.emailFlags, ', ')}}"`, or leave it out. An email or mobile lookup on a person nothing confirms (no profile found) may return someone else with the same name: write a found value over an existing one only after a step that confirms the person, such as `j.detectJobChange` with `jobChange: "unchanged"` or a profile read.
 
@@ -123,6 +127,19 @@ Guard each paid block with an `if` on what it needs: a record without it fails t
 - **`forEach: "<list>"`** repeats a step once per element, `item` in its settings and texts, **40 elements at most** (past them the first 40, said in the trace). It takes a list as an expression string: `"found.results"`, `"people.results"`, or the output of an earlier `forEach` step (`"emails"`). It returns one output per element (`null` for an element that failed). Blocks that take it: `updateRecord`, `assignOwner`, `addNote`, `createTask`, `setLifecycleStage`, `attachCompany`, `createRecord`, `runPrompt`, `slack`, `http`, and `enrichContact` and `verifyEmail` with `item` in their settings (each element comes back completed: `email` and `mobile`, or `emailStatus` and `emailFlags`). One level; no `if` in the step nor reading `item`; each element has its own idempotency key and credit hold; a resume replays only the elements not done.
 - **`on: { object, id }`** sends a write to another record than `c`: `updateRecord`, `assignOwner`, `addNote`, `createTask`, `setLifecycleStage`, `attachCompany`. The id must name a record the run obtained: a `j.search` result (`"{{found.results[0].id}}"`, or `"{{item.id}}"` with `forEach: "found.results"`), a record `j.createRecord` created or found (`"{{made.id}}"`, or `"{{item.id}}"` with `forEach: "made"`), or the company of `c` (`"{{c.company.id}}"`, `object: "company"`). Anything else is refused. The approval screen says the flow "also writes to other records than the flow's".
 - The list functions work on these lists in record mode too: `count`, `pluck`, `join`, `groupBy`. There is no filter function: filter in the `filters` of the search that gives the list.
+
+## Wait, ask, remember
+
+`j.wait` and `j.approve` **pause** the record: it waits in Jipup's database, not in a running machine, and picks up at the next step. A run whose records are all done or paused is `waiting` and does not count in the 3 runs at once.
+
+- **Where**: in `run` of a record flow only. Refused in a `forEach`, in `prepare`, in `then` and in a batch flow. **5 pauses at most per flow**, `j.wait` and `j.approve` together.
+- **When the record wakes**, it is read again from the CRM and its values win; what earlier steps found without writing stays in their outputs. The steps before are never run nor paid again, and the `if` before the pause keep the branch they took. A record deleted meanwhile ends « introuvable ».
+- **`unless`** is checked once a day on the record read again, and on arrival (already true: no wait). An empty CRM field reads `""`, not `null`: write `unless: "c.ownerId"`, never `"c.ownerId != null"`, which already holds on a record without an owner. `until` takes a template (`"{{c.crm.next_meeting}}"`, `"{{inDays(3)}}"`); a past or empty date does not wait, a date more than 90 days ahead fails the step (`wait_too_long`).
+- **`j.approve`** creates a card in Jipup (the flow's « À valider » tab) and, when Slack is connected, a message with one button per choice. `to` is an email (`"{{c.ownerEmail}}"` for the record's owner): only that person answers on Slack. `channel` is a Slack channel id written as it is (`"C0123ABCD"`): any member answers, unless `approvers` lists the emails allowed. Neither: Jipup only. In Jipup an owner or an admin answers, through the API a key with Agents (`resolve_review` with `choice`). The first answer wins. `choices` are labels written as they are (`["Valider", "Refuser"]` by default), never `"expired"`. Test the answer with `if (ok.choice == "Créer")`: with no `if`, nothing changes, and an expiry (`"expired"`) takes no branch, the safe default. 50 Slack requests a day per person; past them the card waits in Jipup only.
+- **A creation or deletion inside an `if` on the answer** is shown « after the approval of ... » on the flow's page and in `deploy_flow`: say it in the plan the same way.
+- **The memory** belongs to the flow, every version together; two flows share nothing. Keys are texts with `{{ }}` (200 characters once rendered), values up to 2 KB, kept `ttlDays` from each write. `j.remember` is a write: refused in `prepare`. **To do something once per key (once a month per account), reserve it**: `j.remember` with `onlyIfAbsent: true`, then act only `if (claim.written)`. Two records of a run read by `j.recall` at the same moment both find nothing and both act; `onlyIfAbsent` gives `written: true` to one only. Keep `j.recall` to read what the flow noted (a count, a date). `increment` counts under a lock and a resume never counts twice. 100,000 keys per flow (`memory_full` past them).
+- **A paused flow** (« Mettre en pause » in Jipup) keeps its records waiting; a `j.wait` that ends during the pause is cancelled, a request answered or expired during the pause keeps its answer for the resume. Retiring the active version or stopping the run cancels waits and requests.
+- **Free**: waiting, asking and remembering cost no credit.
 
 ## Expressions and templates
 
@@ -164,7 +181,7 @@ export default defineFlow({
 
 ## Limits
 
-50 steps per flow, 5 minutes per record (its waits included, the elements of a `forEach` one after the other), 3 runs of flows at once in a workspace (a dry run included), 10 records per dry run, 200 records per day on event triggers unless `maxRecordsPerDay` says otherwise, 3 `j.search` per record, 40 elements per `forEach`, 200 creations a day per flow unless `maxCreatesPerDay` says otherwise, 4 personas per `j.findPeople`, 10,000 records per batch run, and the credit cap of each run. A flow never waits: to act days later, see the wait pattern in [patterns.md](patterns.md).
+50 steps per flow, 5 minutes per record (the waits for its bricks included, not a pause of `j.wait` or `j.approve`; the elements of a `forEach` one after the other), 3 runs of flows at once in a workspace (a dry run included), 10 records per dry run, 200 records per day on event triggers unless `maxRecordsPerDay` says otherwise, 3 `j.search` per record, 40 elements per `forEach`, 200 creations a day per flow unless `maxCreatesPerDay` says otherwise, 4 personas per `j.findPeople`, 10,000 records per batch run, 5 pauses per flow, 10,000 records waiting at once per flow, 100,000 memory keys per flow, and the credit cap of each run.
 
 ## Refusals and failures you will meet
 
@@ -173,15 +190,22 @@ export default defineFlow({
 | `flows_disabled` | Flows are not open to this workspace | Say so; propose an agent or a recipe |
 | `insufficient_scope` with `missingScopes` | The key lacks a scope of the manifest | The entry skill's stop: a new key with that box |
 | `flow_exists` with `agentId` | A flow has that name | Deploy with that `agentId`, or rename |
-| `invalid_transition` on activation | The version is not approved yet | Wait for the approval in Jipup |
+| `invalid_transition` on activation of a draft | The workspace requires an approval and the version is not approved yet | Wait for an owner or an admin to approve it in Jipup |
 | `too_many_flow_runs` | 3 runs of flows already going | Wait and try again |
 | `missing_input` on a step | The record lacks what the block needs | Guard the step with an `if` |
 | `invalid_owner` | An owner email or id is not an active owner | Check with `list_crm_owners` |
 | `secret_not_linked` | The secret is not linked to that domain | An owner or admin links it on the secrets page |
-| A step failed past the credit cap or the 5 minutes | The run stopped there | Estimate and launch again with `resumeRunId`: the steps that succeeded are not paid again |
+| A step failed past the credit cap or the 5 minutes | The run stopped there | Estimate and launch again with `resumeRunId` (plus `recordIds` to take only some records): the steps that succeeded are not paid again |
 | `creation_cap` on a `createRecord` step | The flow created its `maxCreatesPerDay` today | The rest waits for tomorrow; raise the cap only on the user's word, in a new version |
 | `creation_disabled` | HubSpot contact creation is switched off on Jipup | Say so; companies are still created |
 | A 4th `j.search` refused | 3 searches per record | Ask more of one search (`filterGroups`, `properties`) |
 | `on:` refused | The id does not come from the run | Target a `j.search` result, a `j.createRecord` output, or `c.company.id` |
 | `forEach` refused on an enrichment | It names no `item`: it would pay the lookup of `c` again | Give its input from `item` (`email: "{{item.email}}"`) |
 | A record stops at a `forEach` past the 5 minutes | Too many elements, each enriched | Fewer `maxContacts`, or a batch flow |
+| A pause refused at `validate_flow` | `j.wait` or `j.approve` in a `forEach`, `prepare`, `then`, a batch flow, or a 6th pause | Move it to `run` of a record flow; a batch that waits is a scheduled flow |
+| `wait_too_long` on a `j.wait` step | The date of `until` is more than 90 days ahead | `onError: "continue"` to go on without waiting, or a date on the record and a batch flow ([patterns.md](patterns.md)) |
+| `pause_cap` | 10,000 records already wait in this flow | Say how many wait (`get_agent_run`); shorter waits, or a tighter `where` |
+| `already_waiting` in a run | A new event for a record that waits in the flow: ignored | Nothing to do: the record goes on when it wakes |
+| `409 records_waiting` on `retire_flow_version` | Records wait in the flow (`j.wait`, `j.approve`) | Say how many; `cancelWaiting: true` only on the user's word |
+| `409 review_closed` on `resolve_review` | Someone answered first, or the request no longer waits (expired, cancelled) | Read the card again (`list_agent_reviews`) and say who answered |
+| `memory_full` | 100,000 keys in the flow's memory | Shorter `ttlDays`, fewer keys, or `clear_flow_memory` on the user's word |
