@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.4.1
+
+- `jipup-flows`: a contact a flow creates with an email outside its company's domain can make HubSpot create a company by itself, when the portal's setting « Create and associate companies with contacts » is on. The recipe says how to avoid it (`companyId`) and that the user can turn the setting off.
+- `jipup-flows`: a relaunch no longer pays `j.findPeople` again: the same search of the same flow in the last 30 days is served again for free.
+
 ## 0.4.0
 
 - `jipup-flows` knows the control blocks: `j.wait` (1 hour to 90 days, `until` a date, `unless` checked once a day, an empty field tested by its value, never `!= null`), `j.approve` (a person asked on Slack and in Jipup, the answer as a branch, `"expired"` taking none) and the flow's memory (`j.recall`, `j.remember` with `onlyIfAbsent` to do something once per key, `increment` to count). Where they go (`run` of a record flow, 5 pauses per flow), what a paused or retired flow does with the records that wait, and the refusals they bring (`wait_too_long`, `pause_cap`, `records_waiting`, `review_closed`, `memory_full`).
