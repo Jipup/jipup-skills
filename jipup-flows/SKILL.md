@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -74,6 +74,8 @@ Write `flows/<name>.flow.ts` in the user's project (or where they say). The shap
 - every step has a unique name, in the user's language: it is what the trace and the flow's page in Jipup show;
 - texts the flow writes into the CRM or sends on Slack are in the user's language, plain, without long dashes, en dashes or emoji, and never name a data provider;
 - an enrichment fills `c` in memory only: what the user wants kept in the CRM is written by `j.updateRecord`;
+- before writing a dropdown property, read its options with `list_crm_properties` (`search` on its name): it takes only their internal values. A value an enrichment returns is rarely one of them (LinkedIn's industry « Software Development » is not HubSpot's `COMPUTER_SOFTWARE`), and HubSpot refuses it at the run, which a dry run does not catch: pick the option with `if`, or write the raw value to a text property;
+- a word looked for in a text (a `j.score` rule, an `if`, an exclusion) is a whole word: `contains` alone finds `intern` in « International » (see « A word in a text is a whole word » in the reference);
 - lists come from `j.search` and `j.findPeople`; a step repeats over a list with `forEach` (40 elements, one level, no `if` per element), and writes on a record the run obtained with `on:`.
 
 The package `@jipup/flows` gives the editor the types (`npm install --save-dev @jipup/flows` where it is published). Jipup does not need it: `validate_flow` is the reference.

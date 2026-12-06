@@ -3,7 +3,7 @@ name: jipup-complete-records
 description: "Fill the empty fields of CRM contacts and companies (HubSpot or ActiveCampaign) with Jipup: LinkedIn URL, job title and location, work email, company LinkedIn page, industry and headcount, website domain, French legal data (SIREN). Finds the records with empty fields for free, reads what the workspace already paid for first, tries on a few records, writes only into empty fields (never over a filled value without the user's go-ahead) after a dry run, and sets up a Jipup enrichment agent for a recurring job. The mobile phone only on an explicit request, on qualified records. Triggers: \"fill the missing emails\", \"fill the empty job titles with Jipup\", \"complete my contacts\", \"add the LinkedIn URL to my contacts\", \"my companies have no industry\", \"enrich the empty fields\", \"complète mes fiches\", \"il manque les emails\", \"ajoute les SIREN\", \"remplis les champs vides\", \"enrichis les contacts sans poste\"."
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 

@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.5.1
+
+- `jipup-flows`: a word looked for in a text is a whole word. `contains` on a text finds any piece of it (`intern` holds for « International », `cto` for « Director »): in a `j.score` rule, an `if` or an exclusion, the text and the word are padded with spaces (`contains(' ' + lower(c.jobTitle) + ' ', ' intern ')`), with the forms glued to punctuation the CRM shows. A role or a level read from a title is judged by `j.qualifyPerson`, since a whole word still says nothing of its role (« Assistant Director »).
+- `jipup-flows`: before writing a dropdown property, its options are read with `list_crm_properties`. A value an enrichment returns (LinkedIn's industry « Software Development ») is not one of them and HubSpot refuses it at the run, which a dry run does not catch.
+
 ## 0.5.0
 
 - `jipup-flows` follows a plan prepared in the Jipup Agents assistant: a request copied from Jipup ends with `Plan Jipup : <id>` (`Jipup plan: <id>` in English). The skill reads it with the new tool `get_flow_plan` (Agents scope) and writes the flow from its steps, then passes the same `planId` to every `test_flow` and `deploy_flow` of the flow, so the user's conversation in Jipup shows the dry run, then the deployed flow with a link to it. `plan_not_found` (an id of another workspace, or a typo) is said, and the flow is written from the request alone only on the user's word.
