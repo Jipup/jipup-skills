@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.5.0
+
+- `jipup-flows` follows a plan prepared in the Jipup Agents assistant: a request copied from Jipup ends with `Plan Jipup : <id>` (`Jipup plan: <id>` in English). The skill reads it with the new tool `get_flow_plan` (Agents scope) and writes the flow from its steps, then passes the same `planId` to every `test_flow` and `deploy_flow` of the flow, so the user's conversation in Jipup shows the dry run, then the deployed flow with a link to it. `plan_not_found` (an id of another workspace, or a typo) is said, and the flow is written from the request alone only on the user's word.
+- The entry skill routes such a request to `jipup-flows`.
+
 ## 0.4.1
 
 - `jipup-flows`: a contact a flow creates with an email outside its company's domain can make HubSpot create a company by itself, when the portal's setting « Create and associate companies with contacts » is on. The recipe says how to avoid it (`companyId`) and that the user can turn the setting off.

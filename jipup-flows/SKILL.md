@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -28,6 +28,15 @@ These requests come back often; each has its recipe in [references/patterns.md](
 3. **Wait**: `j.wait` pauses the record 1 hour to 90 days, `unless` ends it early ("follow up in 3 days if no owner came"). Past 90 days, or for a date the CRM should show, a date on the record and a batch flow every day.
 4. **Ask a person first**: `j.approve` asks the owner (or a channel) on Slack and in Jipup, and the flow follows the answer ("ask the rep before creating the contacts").
 5. **Remember**: the flow's memory (`j.remember`, `j.recall`) keeps what it did between runs, outside the CRM ("one alert a month per account", "count how often this company came back").
+
+## 0b. A plan prepared in Jipup
+
+The Agents assistant in Jipup prepares a flow's plan with the user and gives them a request to paste here. It ends with **`Plan Jipup : <id>`** (in English, `Jipup plan: <id>`). When a request cites a plan:
+
+1. Call `get_flow_plan` with that id first. Its steps (the `j.*` brick in `block`, the settings that set its price, the step in words, its `condition`), its trigger and the volume the assistant counted are what the user agreed to in Jipup: write the flow from them, not from the pasted text alone, which may be cut or edited.
+2. The plan was agreed in Jipup: say it back in a few lines, gather the facts it names (section 2), and write. Ask again only where the file must differ from the plan (a brick that cannot do it, a setting the plan left open, a daily cap of creations): say what changes and why.
+3. Pass the same `planId` to **every** `test_flow` and `deploy_flow` of this flow, later versions included. The user's conversation in Jipup then shows "Written, dry run done", then "Deployed" with a link to the flow's page.
+4. `plan_not_found` means the id is not one of this workspace's plans (another workspace's key, a typo): say so, check the key with `get_api_key`, and if the user agrees, write from the request alone, without `planId`.
 
 ## 1. What it needs
 
@@ -78,7 +87,7 @@ Call `validate_flow` with the whole file on every draft. It is free and runs not
 
 ## 5. Try it: the dry run
 
-`test_flow` runs the flow on up to 10 real records: judgements, lookups and `runPrompt` run for real and **are billed** (under `creditsPerRunMax`); every write, deletion and Slack message is simulated (`simulated: true`); nothing is written, deleted, sent, or emitted as an event. No event comes in either: `ev` is empty in a dry run, so a text built on `ev.data` shows blanks there; say so to the user rather than reading it as a defect.
+`test_flow` runs the flow on up to 10 real records (with the `planId` of a plan prepared in Jipup, section 0b): judgements, lookups and `runPrompt` run for real and **are billed** (under `creditsPerRunMax`); every write, deletion and Slack message is simulated (`simulated: true`); nothing is written, deleted, sent, or emitted as an event. No event comes in either: `ev` is empty in a dry run, so a text built on `ev.data` shows blanks there; say so to the user rather than reading it as a defect.
 
 1. Say what it may cost (the paid blocks times the records, [prices](../jipup/references/prices.md); a `forEach` step times its elements, `j.findPeople` the sum of its `maxContacts`) and get a go-ahead.
 2. Start on 1 to 3 records the user picks (`recordIds`), or a small segment; then up to 10.
@@ -93,7 +102,7 @@ A batch flow tried without `recordIds` nor `segmentId` takes the first 10 record
 
 ## 6. Deploy a draft
 
-Show the manifest once more, then `deploy_flow` with the file. It creates the flow (an inactive agent) the first time, then a new draft version on each deployment; nothing runs, nothing is billed.
+Show the manifest once more, then `deploy_flow` with the file (and the `planId` of a plan prepared in Jipup, section 0b). It creates the flow (an inactive agent) the first time, then a new draft version on each deployment; nothing runs, nothing is billed.
 
 - `flow_exists`: a flow of that name exists; pass its `agentId` to add a version.
 - `created: false`: the same schema as the latest version, nothing new.
@@ -165,6 +174,7 @@ A creation (`j.createRecord`) is approved like a deletion: it goes into a flow o
 | `list_agent_runs` | Read |
 | `get_agent_run` | Read |
 | `trace_crm_record` | Read |
+| `get_flow_plan` | Agents |
 | `validate_flow` | Agents |
 | `test_flow` | Agents |
 | `get_flow_test` | Agents |

@@ -1,7 +1,7 @@
 {
   "name": "jipup",
   "description": "Jipup for Codex: skills that let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup. It connects the Jipup MCP server with the API key in JIPUP_API_KEY.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": { "name": "Jipup", "url": "https://www.jipup.com" },
   "homepage": "https://docs.jipup.com",
   "repository": "https://github.com/Jipup/jipup-skills",
