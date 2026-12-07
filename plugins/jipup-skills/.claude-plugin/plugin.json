@@ -1,0 +1,12 @@
+{
+  "name": "jipup-skills",
+  "displayName": "Jipup skills",
+  "description": "The Jipup skills alone, without the MCP server: for a Claude Code already connected to Jipup with claude mcp add, as the Jipup app shows. They let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup. Every paid step is tried on a few records and approved with a credit cap first, every CRM write is shown as a dry run first.",
+  "version": "0.6.0",
+  "author": { "name": "Jipup", "url": "https://www.jipup.com" },
+  "homepage": "https://docs.jipup.com/skills",
+  "repository": "https://github.com/Jipup/jipup-skills",
+  "license": "MIT",
+  "keywords": ["crm", "hubspot", "activecampaign", "enrichment", "revops", "jipup"],
+  "skills": ["./skills/"]
+}

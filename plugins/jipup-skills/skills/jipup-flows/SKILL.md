@@ -1,0 +1,195 @@
+---
+name: jipup-flows
+description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
+license: MIT
+metadata:
+  version: "0.6.0"
+  homepage: https://github.com/Jipup/jipup-skills
+---
+
+# Jipup flows
+
+A flow is **one TypeScript file** written with the kit `@jipup/flows`. Jipup reads it with the TypeScript parser and never runs it: the file becomes a schema of steps, and the schema is what runs, in Jipup, on its triggers, under its credit cap. You write the file in the user's project, check it, try it on real records without writing anything, deploy it as a draft, then switch it on with `activate_flow` on the user's explicit go-ahead. Only where the workspace requires it, an owner or an admin approves the version in Jipup first.
+
+Read the [entry skill](../jipup/SKILL.md) first if it is not loaded: its section 1 (key and workspace) runs before anything here, and its rules hold here.
+
+Every reply here, the plan, the manifest, the results of a dry run, is written without a long dash (U+2014) or an en dash (U+2013), headings and labels included: "How it starts: read this first", never with a dash between the two parts. Use a comma, a colon, parentheses or two sentences. Reread each reply for them before sending it.
+
+## 0. Is a flow the right tool
+
+- **A prebuilt agent does it** (job changes, duplicates, filling empty fields, enrichment, contacts without a company): propose the agent first (`list_agent_catalog`), it needs no code. The other Jipup skills set them up.
+- **Once, in this conversation**: the tools are enough (the other skills).
+- **A flow** when the user wants their own logic to run by itself: their conditions, several steps, branches, an event or a schedule, a weekly batch sorted and capped per owner, a call to another tool with a key, the people of a company found and created in the CRM, a look at the rest of the account before deciding, a follow-up days later, a person asked before acting, something done once per account.
+
+These requests come back often; each has its recipe in [references/patterns.md](references/patterns.md), read it when the request is one of them:
+
+1. **Find, then create what is missing**: the decision makers of a company (`j.findPeople`), their emails found and checked, created in the CRM attached to the company (`j.createRecord` with `forEach`).
+2. **Account view**: the other records of the account (`j.search`), then a decision on them, and writes on those records (`on:`).
+3. **Wait**: `j.wait` pauses the record 1 hour to 90 days, `unless` ends it early ("follow up in 3 days if no owner came"). Past 90 days, or for a date the CRM should show, a date on the record and a batch flow every day.
+4. **Ask a person first**: `j.approve` asks the owner (or a channel) on Slack and in Jipup, and the flow follows the answer ("ask the rep before creating the contacts").
+5. **Remember**: the flow's memory (`j.remember`, `j.recall`) keeps what it did between runs, outside the CRM ("one alert a month per account", "count how often this company came back").
+
+## 0b. A plan prepared in Jipup
+
+The Agents assistant in Jipup prepares a flow's plan with the user and gives them a request to paste here. It ends with **`Plan Jipup : <id>`** (in English, `Jipup plan: <id>`). When a request cites a plan:
+
+1. Call `get_flow_plan` with that id first. Its steps (the `j.*` brick in `block`, the settings that set its price, the step in words, its `condition`), its trigger and the volume the assistant counted are what the user agreed to in Jipup: write the flow from them, not from the pasted text alone, which may be cut or edited.
+2. The plan was agreed in Jipup: say it back in a few lines, gather the facts it names (section 2), and write. Ask again only where the file must differ from the plan (a brick that cannot do it, a setting the plan left open, a daily cap of creations): say what changes and why.
+3. Pass the same `planId` to **every** `test_flow` and `deploy_flow` of this flow, later versions included. The user's conversation in Jipup then shows "Written, dry run done", then "Deployed" with a link to the flow's page.
+4. `plan_not_found` means the id is not one of this workspace's plans (another workspace's key, a typo): say so, check the key with `get_api_key`, and if the user agrees, write from the request alone, without `planId`.
+
+## 1. What it needs
+
+- **Flows open to the workspace.** The flow tools (`validate_flow` and the others below) are listed only for a workspace in the flows pilot. If they are missing while the key has the Agents scope, say that flows are not open to this workspace yet and that the user can write to the Jipup team to take part; propose an agent or a recipe of the other skills meanwhile. Never write a flow you cannot validate.
+- **Scopes.** Agents for every flow tool. To deploy or activate, the key must also hold every scope of the flow's manifest (`insufficient_scope` lists the `missingScopes`): Enrichment for the paid blocks, CRM write for any write, deletion or Slack message. Same stop as the entry skill when one is missing.
+- **CRM.** HubSpot for everything. On ActiveCampaign there are no CRM change events (`onCrmEvent`): a flow starts by its schedule, a Jipup event or by hand, and there is no owner, so no `j.route` nor `j.assignOwner`.
+
+## 2. Gather the facts, for free
+
+Before writing a line, read what the flow will name, so that nothing in it is guessed:
+
+| The flow needs | Read it with |
+|---|---|
+| Owners (rules, round robins, tasks, Slack) | `list_crm_owners`: ids and emails; `get_owner_rotation` for an existing rotation |
+| Saved personas and ICP segments, for `fromAgentId` | `list_agents` (mission job change) |
+| A segment for `select` or a schedule | `list_crm_segments` |
+| The CRM properties it reads or writes | `list_crm_properties`, `get_crm_fields` |
+| A secret for `j.http` | `list_flow_secrets`: names and linked domains, never a value |
+| A model for `runPrompt` | `list_llm_models` |
+| Slack, the CRM, the balance | `get_workspace_overview`, `get_credit_balance` |
+| Event types and what their data holds | `list_event_types` |
+| What a `j.search` of the flow will return | `search_crm_records` with the same filters, on a real company of the user |
+| A company to try a flow of companies on | `search_crm_records` with `object: "company"` |
+
+Then say back the flow in plain words, step by step, with its trigger, what it writes, what it creates, what it deletes, what it sends, the other records it writes on, and its credit cap, and get the user's agreement on that plan before writing the file. When it creates records, the plan says the daily cap in words, "up to 20 new contacts a day", never only as `maxCreatesPerDay`: the user agrees to a number of records a day, not to a setting. When it waits, the plan says how long and what ends the wait early; when it asks a person, whom (the record's owner, an email, a channel and who in it may answer), the question, the answers, what each one does, and what happens with no answer by the expiry; when it remembers, what it keeps and for how long. The plan, like every reply, has no long dash or en dash.
+
+For a request to a person, read `get_workspace_overview` first: without Slack connected, the requests wait in Jipup only (the « À valider » tab of the flow), and the plan says so.
+
+## 3. Write the file
+
+Write `flows/<name>.flow.ts` in the user's project (or where they say). The shape, the rules and every block: [references/writing.md](references/writing.md). Read it before the first draft. In short:
+
+- one import from `"@jipup/flows"`, constants of literals, one `export default defineFlow({...})`;
+- `name`, `trigger` (or `triggers`), `creditsPerRunMax` (required), and `run(c, j, ev)` with only `j.*` steps, `const x = j.block(...)`, `if` / `else`, `return`;
+- every step has a unique name, in the user's language: it is what the trace and the flow's page in Jipup show;
+- texts the flow writes into the CRM or sends on Slack are in the user's language, plain, without long dashes, en dashes or emoji, and never name a data provider;
+- an enrichment fills `c` in memory only: what the user wants kept in the CRM is written by `j.updateRecord`;
+- before writing a dropdown property, read its options with `list_crm_properties` (`search` on its name): it takes only their internal values. A value an enrichment returns is rarely one of them (LinkedIn's industry « Software Development » is not HubSpot's `COMPUTER_SOFTWARE`), and HubSpot refuses it at the run, which a dry run does not catch: pick the option with `if`, or write the raw value to a text property;
+- a word looked for in a text (a `j.score` rule, an `if`, an exclusion) is a whole word: `contains` alone finds `intern` in « International » (see « A word in a text is a whole word » in the reference);
+- lists come from `j.search` and `j.findPeople`; a step repeats over a list with `forEach` (40 elements, one level, no `if` per element), and writes on a record the run obtained with `on:`.
+
+The package `@jipup/flows` gives the editor the types (`npm install --save-dev @jipup/flows` where it is published). Jipup does not need it: `validate_flow` is the reference.
+
+## 4. Validate, until it is valid
+
+Call `validate_flow` with the whole file on every draft. It is free and runs nothing.
+
+- `valid: false`: fix each refusal at its line, with what it says to write instead, and call again. Never work around a refusal with another construction that hides the same thing.
+- `valid: true`: read the `manifest` and say it in plain words: triggers, bricks and their scopes, what it writes, deletes and sends, outgoing calls and their secrets, the credit cap; and when present, `creates` (the steps that create, the objects, `perDay`), `otherRecords` (steps that write on other records), `searches`, and `forEach` (the steps repeated, 40 elements at most). `pendingBricks` lists blocks Jipup cannot run yet: the flow validates but will not run; say so.
+
+## 5. Try it: the dry run
+
+`test_flow` runs the flow on up to 10 real records (with the `planId` of a plan prepared in Jipup, section 0b): judgements, lookups and `runPrompt` run for real and **are billed** (under `creditsPerRunMax`); every write, deletion and Slack message is simulated (`simulated: true`); nothing is written, deleted, sent, or emitted as an event. No event comes in either: `ev` is empty in a dry run, so a text built on `ev.data` shows blanks there; say so to the user rather than reading it as a defect.
+
+1. Say what it may cost (the paid blocks times the records, [prices](../jipup/references/prices.md); a `forEach` step times its elements, `j.findPeople` the sum of its `maxContacts`) and get a go-ahead.
+2. Start on 1 to 3 records the user picks (`recordIds`), or a small segment; then up to 10.
+3. It waits up to 45 seconds; `status: running` is read again with `get_flow_test`.
+4. Show per record each step and what it would have done, as a short table, and the credits billed. A step that failed says why: fix the file, validate, try again.
+
+Find People, the email lookups and checks are real in a dry run; `j.createRecord` creates nothing (`outcome: would_create`, no id), and a write `on:` such a record has nothing to simulate. `j.search` reads for real, free. A flow of companies is tried on company ids.
+
+A dry run never pauses: `j.wait` says how long the record would have waited and goes on (`unless` evaluated once, on the record as it is); `j.approve` asks nobody, creates no card and follows the first choice. To try another branch, pass `answers` with the step's name: `{ "owner's approval": "Ignore" }` (or `"expired"`). Try each branch the user cares about, the one that creates or deletes included. `j.recall` reads the real memory; `j.remember` writes nothing and says what it would have written.
+
+A batch flow tried without `recordIds` nor `segmentId` takes the first 10 records of its `select` and runs its four parts on them, `then` included under `lot`. A round robin with `assign: false` gives each record the turn of its position in the batch: the dry run shows the owners the real run gives those records.
+
+## 6. Deploy a draft
+
+Show the manifest once more, then `deploy_flow` with the file (and the `planId` of a plan prepared in Jipup, section 0b). It creates the flow (an inactive agent) the first time, then a new draft version on each deployment; nothing runs, nothing is billed.
+
+- `flow_exists`: a flow of that name exists; pass its `agentId` to add a version.
+- `created: false`: the same schema as the latest version, nothing new.
+- Read `triggers` in the answer: what activation will arm, what it leaves out and why (`notArmed`), and `limits` (the records per day on its events, 200 by default).
+- Read `approvals`: each `j.approve`, whom it asks, on what, its answers, its expiry, and the steps that run only after its answer (`decides`). Say its `summary` to the user. `warnings` says when Slack is not connected: the requests will wait in Jipup only.
+
+## 7. An approval in Jipup, only where the workspace requires it
+
+By default there is no approval in Jipup: `deploy_flow` answers `approvalRequired: false`, and the draft is activated straight away with `activate_flow` (section 8), on the user's go-ahead. Its `next` says which applies; `get_flow` says it too.
+
+Where an owner or an admin turned the approval on (`approvalRequired: true`), **an owner or an admin approves the version in Jipup**, on the flow's page (Agents, then the flow): they read the steps in plain words, the difference with the active version, the manifest and the latest dry run. You cannot approve, and you never ask the user to let you: give them the page, say what to check, and wait until they say it is done. `get_flow` then shows the version `approved`.
+
+## 8. Switch it on
+
+First, the properties the flow writes: Jipup lists them in the manifest (`propertiesToCreate`) but does not create them. Create each missing one once with `create_crm_property`, after a dry run, as the entry skill says.
+
+`activate_flow` makes the version the active one (the draft you deployed, or the approved one where an approval is required), retires the one active before, and arms its triggers: from then on it **spends credits on its own**. Before calling it, say and get an explicit go-ahead on:
+
+- the triggers (events and their `where`, schedules with their segment and next run);
+- the credit cap per run, and the records per day on its events;
+- what it writes, deletes and sends.
+
+Where the approval is required, a draft is refused (`invalid_transition`) until it is approved. A schedule's first run is at its next tick. To run it now, on chosen records (`recordIds`, or a `segmentId`; a batch flow on its own `select`), use `estimate_agent_run` then `launch_agent_run`, with the user's go-ahead on the estimate. A run that stopped (the credit cap, a brick down) resumes with `resumeRunId`: every record starts again at the step that stopped it, the steps that succeeded are never paid again.
+
+## 9. Follow, explain, change, stop
+
+- Runs: `list_agent_runs`, then `get_agent_run`: its `flow` gives each record's steps, the failed ones first, and for a batch run the place of each record in the lot (`batch`: kept or left out by `keep`, and why) and the steps of `then` once for the whole lot (`lot`).
+- One record: `trace_crm_record` shows the flow's steps on it, and on a `j.route` step why it went to that owner. Explain from the trace, never from a guess (entry skill, section 6b).
+- Records that wait: a run whose records are all done or paused is `waiting`; it ends when its last record does. `get_agent_run` gives the records waiting and when they wake; `trace_crm_record` shows the wait and, for a request, the answer and who gave it.
+- Requests to a person: `list_agent_reviews` on the flow's agent lists the cards waiting for an answer. **You never answer one in the user's place**: `resolve_review` with `choice` only when the user tells you which answer to give, in this conversation, for that request. The first answer wins (Slack, Jipup or the API): `409 review_closed` says someone answered first.
+- Memory: `get_flow` gives the number of keys (`memory.keys`). `clear_flow_memory` empties one key or all of them, only on the user's word: the flow then acts again as if it had never noted anything (an alert sent again, a count from zero).
+- Change: `get_flow` with the active `version` gives back its TypeScript; start from it, edit, validate, try, then `deploy_flow` with the `agentId`, then `activate_flow` (after the approval in Jipup, where it is required). Records waiting finish on the version they started on.
+- Stop a run: `stop_agent_run` (it also cancels the waits and requests of its records). Turn the flow off: `retire_flow_version` on the active version, only after the user says so; its history stays. With records waiting, it answers `409 records_waiting` and how many: say it, and call it again with `cancelWaiting: true` only on the user's word, since their waits and requests are then cancelled.
+
+## What the user approves, in order
+
+| Moment | What they agree to |
+|---|---|
+| Before writing | The plan in plain words: trigger, steps, writes, creations and their daily cap, deletions, messages, other records written on, credit cap |
+| Before `test_flow` | The credits the dry run may bill, and the records it runs on |
+| Before `deploy_flow` | The manifest of the version |
+| In Jipup, only where the workspace requires it | The version itself, approved by an owner or an admin (never by you) |
+| Before `activate_flow` | That it runs on its own: triggers, caps, writes, deletions, messages |
+| Before `launch_agent_run` | The estimate of a run by hand |
+| Before `resolve_review` | The answer to give to that request, in their words |
+| Before `clear_flow_memory` | Forgetting what the flow noted: one key, or all |
+| Before `retire_flow_version` | Turning the flow off, and with records waiting, cancelling their waits and requests (`cancelWaiting`) |
+
+A deletion (`j.deleteRecord`) goes into a flow only when the user asked for deletions in their own words; Jipup refuses to delete a contact with a deal or a recent sales activity.
+
+A creation (`j.createRecord`) is approved like a deletion: it goes into a flow only when the user asked for new records in their own words. Before writing it, say in the plan, in those words, that the flow **creates up to N records a day** (`maxCreatesPerDay`: propose a low number for a start, 200 when left out), that each one is looked for first so as never to be a duplicate, that new contacts may count on their HubSpot bill (marketing contacts), and which company they are attached to. If the portal's HubSpot setting « Create and associate companies with contacts » is on, a contact whose email is not at its company's domain makes HubSpot create a company by itself: create the contact with `companyId`, or tell the user they can turn the setting off. The file carries the cap the plan said: if you write another number, even a lower one, say it and get the user's agreement again before `deploy_flow`. Raise the cap only on their word, in a new version. The approval screen shows it in red, like a deletion. A secret is entered by an owner or an admin on the flow secrets page in Jipup (`list_flow_secrets` says how): never ask for a key in the conversation, and never write one in the file.
+
+## Tools and scopes
+
+| Tool | Scope |
+|---|---|
+| `get_api_key` | Read |
+| `get_workspace_overview` | Read |
+| `get_credit_balance` | Read |
+| `list_agent_catalog` | Read |
+| `list_agents` | Read |
+| `list_crm_owners` | Read |
+| `get_owner_rotation` | Read |
+| `list_crm_segments` | Read |
+| `list_crm_properties` | Read |
+| `get_crm_fields` | Read |
+| `list_event_types` | Read |
+| `list_llm_models` | Read |
+| `list_agent_runs` | Read |
+| `get_agent_run` | Read |
+| `trace_crm_record` | Read |
+| `get_flow_plan` | Agents |
+| `validate_flow` | Agents |
+| `test_flow` | Agents |
+| `get_flow_test` | Agents |
+| `deploy_flow` | Agents |
+| `get_flow` | Agents |
+| `activate_flow` | Agents |
+| `retire_flow_version` | Agents |
+| `list_flow_secrets` | Agents |
+| `estimate_agent_run` | Agents |
+| `launch_agent_run` | Agents |
+| `stop_agent_run` | Agents |
+| `list_agent_reviews` | Read |
+| `resolve_review` | Agents |
+| `clear_flow_memory` | Agents |
+| `create_crm_property` | CRM write |
+| `search_crm_records` | Read |

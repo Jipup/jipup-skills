@@ -2,6 +2,12 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.6.0
+
+- A second plugin, `jipup-skills`: the same skills without the MCP server, for a Claude Code or a Codex already connected to Jipup with the command the Jipup app gives (`claude mcp add`, or the `[mcp_servers.jipup]` table of `~/.codex/config.toml`), so the key needs no environment variable and the desktop apps see it. Install one of `jipup` and `jipup-skills`, never both: the skills would be listed twice.
+- The skills move to `skills/`. Codex ignored the former `"skills": "./"` and loaded no skill from the `jipup` plugin, only its MCP server: update the plugin to get them.
+- The entry skill tells how to connect a Jipup server that is missing both ways (the command of the Jipup app, or `JIPUP_API_KEY` for the `jipup` plugin), and what to do when every skill is listed twice.
+
 ## 0.5.1
 
 - `jipup-flows`: a word looked for in a text is a whole word. `contains` on a text finds any piece of it (`intern` holds for « International », `cto` for « Director »): in a `j.score` rule, an `if` or an exclusion, the text and the word are padded with spaces (`contains(' ' + lower(c.jobTitle) + ' ', ' intern ')`), with the forms glued to punctuation the CRM shows. A role or a level read from a title is judged by `j.qualifyPerson`, since a whole word still says nothing of its role (« Assistant Director »).

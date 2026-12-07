@@ -1,16 +1,26 @@
 {
   "name": "jipup-skills",
-  "owner": { "name": "Jipup", "url": "https://www.jipup.com" },
+  "owner": {
+    "name": "Jipup",
+    "url": "https://www.jipup.com"
+  },
   "metadata": {
-    "description": "Jipup skills for Claude Code: clean, enrich, qualify and route your CRM records with Jipup, with the Jipup MCP server included."
+    "description": "Jipup skills for Claude Code: clean, enrich, qualify and route your CRM records with Jipup. Two plugins: jipup-skills (the skills alone, for a Claude Code connected to Jipup with claude mcp add) and jipup (the skills and the Jipup MCP server, connected with JIPUP_API_KEY)."
   },
   "plugins": [
     {
       "name": "jipup",
       "displayName": "Jipup",
       "source": "./",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "description": "Skills that let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup, and the Jipup MCP server, connected with your API key."
+    },
+    {
+      "name": "jipup-skills",
+      "displayName": "Jipup skills",
+      "source": "./plugins/jipup-skills",
+      "version": "0.6.0",
+      "description": "The Jipup skills alone, without the MCP server: for a Claude Code already connected to Jipup with claude mcp add, as the Jipup app shows. Install one of jipup and jipup-skills, never both."
     }
   ]
 }

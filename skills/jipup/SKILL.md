@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.5.1"
+  version: "0.6.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -11,7 +11,7 @@ metadata:
 
 Jipup finds and checks the data of the people and companies in a CRM (email, mobile phone, LinkedIn profile and company page, website, French legal data, job changes), judges them against the user's personas and ICP, writes to the CRM with a journal, and runs CRM agents that do this continuously. Jipup is the source of every result: it queries several data sources behind one subscription, and they are never named.
 
-Everything goes through the tools of the Jipup MCP server. Their names below are the MCP names; your client may prefix them (`mcp__jipup__...`). If no Jipup tool is listed, the server is not connected: ask the user to set `JIPUP_API_KEY` (a key from the API page, https://app.jipup.com/api-config) and restart, or to connect the server as on https://docs.jipup.com/mcp-server.
+Everything goes through the tools of the Jipup MCP server. Their names below are the MCP names; your client may prefix them (`mcp__jipup__...`). If no Jipup tool is listed, the server is not connected: ask the user to paste in a terminal the command Jipup gives under Integrations, then AI tools (it holds a key and connects the server), then to restart this tool; with the `jipup` plugin, to set `JIPUP_API_KEY` (a key from the API page, https://app.jipup.com/api-config) and restart. Other clients: https://docs.jipup.com/mcp-server.
 
 Answer in the user's language, and never type a long dash (U+2014) or an en dash (U+2013), in any reply: use a comma, a colon, parentheses or two sentences. These rules are mandatory: the other Jipup skills apply them and link here.
 
@@ -22,7 +22,7 @@ Answer in the user's language, and never type a long dash (U+2014) or an en dash
 3. If the task needs a scope the key lacks, **stop before anything else** and say:
    - which box: **Enrichment**, **Agents** or **CRM write** (« Enrichissement », « Agents », « Écriture CRM » in the French app);
    - where: the API page, https://app.jipup.com/api-config;
-   - who: a workspace owner or admin creates a **new** key with that box ticked (a key's scopes never change), then the user replaces the key in this client (`JIPUP_API_KEY` for the plugin) and reconnects.
+   - who: a workspace owner or admin creates a **new** key with that box ticked (a key's scopes never change), then the user replaces the key in this client (the command of Integrations, then AI tools, run again with the new key, or `JIPUP_API_KEY` for the `jipup` plugin) and reconnects.
    Never work around a missing scope: no other tool, no other connector, no direct call to the CRM, no script, and no suggestion to do it by hand in the CRM instead. You may say what the current key can do (for example, read the record), and that you will do the task once the new key is in place.
 4. If `crmLimits` says HubSpot refuses to create properties, say so before proposing a new property.
 5. If no CRM is connected, say the user connects HubSpot or ActiveCampaign on the Integrations page (https://app.jipup.com/integrations) first.

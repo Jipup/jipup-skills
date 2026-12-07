@@ -58,4 +58,4 @@ ActiveCampaign does less than HubSpot, and the tools say so with `not_supported_
 ## Keys and servers
 
 - A key's scopes never change: a missing scope means a new key (see the entry skill, section 1). The workspace's main key (`legacy: true`) never gets CRM write.
-- If the Jipup tools appear twice, or `get_api_key` names a key the user did not expect, another Jipup server is connected in this client (one added by hand, or a Jipup connector). Ask the user to keep one: with two servers on the same URL, Claude Code keeps only one, not always the plugin's.
+- If the Jipup tools appear twice, or `get_api_key` names a key the user did not expect, another Jipup server is connected in this client (one added by hand, or a Jipup connector). Ask the user to keep one: with two servers on the same URL, Claude Code keeps only one, not always the plugin's. If every Jipup skill is listed twice (`jipup:` and `jipup-skills:`), both Jipup plugins are installed: ask the user to keep one, `jipup-skills` when the server was connected by the command of the Jipup app.

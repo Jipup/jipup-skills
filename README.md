@@ -25,28 +25,88 @@ The skills tell the agent how to use Jipup safely:
 
 ## Install
 
-You need a Jipup API key, created by a workspace owner or admin on the [API page](https://app.jipup.com/api-config). Tick the scopes the agent needs: **Enrichment** for paid lookups, **Agents** to drive CRM agents, **CRM write** to write to your CRM. The key spends your workspace credits: keep it in an environment variable, never in a shared file.
+You need a Jipup API key, created by a workspace owner or admin on the [API page](https://app.jipup.com/api-config). Tick the scopes the agent needs: **Enrichment** for paid lookups, **Agents** to drive CRM agents, **CRM write** to write to your CRM. The key spends your workspace credits: never put it in a shared file.
 
-Use one channel per agent: the plugin or `npx skills add`, not both, or every skill is listed twice.
+### Which plugin
 
-### Claude Code (plugin, with the MCP server)
+The marketplace has two plugins with the same skills. Install one of them, never both, or every skill is listed twice.
+
+| Plugin | What it adds | For |
+|---|---|---|
+| `jipup-skills` | The skills only. | A Claude Code or a Codex connected to Jipup by the command the Jipup app gives (Integrations, then AI tools, or the card that hands a flow to Claude Code or Codex). The key is written in the tool's own settings, so its desktop app sees it too. **Recommended.** |
+| `jipup` | The skills and the Jipup MCP server, connected with the key in `JIPUP_API_KEY`. | Keeping the key out of the tool's settings, in an environment variable of the shell you start the tool from. |
+
+Use one channel per agent as well: a plugin or `npx skills add`, not both.
+
+### Claude Code (recommended: the skills only)
+
+In Jipup, **Integrations**, then **AI tools**, then **Claude Code** gives this block with your key in it. Paste it in your terminal, then quit and reopen Claude Code:
+
+```bash
+claude mcp remove --scope user jipup 2>/dev/null
+claude mcp add --transport http --scope user jipup https://app.jipup.com/api/mcp --header "Authorization: Bearer jipup_..."
+claude plugin uninstall jipup@jipup-skills 2>/dev/null
+claude plugin marketplace add Jipup/jipup-skills
+claude plugin marketplace update jipup-skills
+claude plugin install jipup-skills@jipup-skills
+```
+
+It connects Jipup for every project (`--scope user`), replacing a `jipup` server added before with another key, and installs the skills, removing the `jipup` plugin if you had it. Check with `/mcp` that `jipup` is connected and with `/plugin` that `jipup-skills` is enabled.
+
+Update with `claude plugin marketplace update jipup-skills`, then `claude plugin update jipup-skills@jipup-skills`.
+
+### Claude Code (the plugin with the MCP server)
 
 ```bash
 export JIPUP_API_KEY="jipup_..."
+claude plugin marketplace add Jipup/jipup-skills
+claude plugin install jipup@jipup-skills
 ```
 
-Then, in Claude Code:
+Start Claude Code from a shell where the variable is set, then check with `/mcp` that `jipup` is connected. If you connected Jipup before with `claude mcp add`, remove that server (`claude mcp remove jipup`), and uninstall `jipup-skills@jipup-skills` if you had it: Claude Code keeps one server per address, and it may keep the old one, with its old key.
 
+Update with `claude plugin marketplace update jipup-skills`, then `claude plugin update jipup@jipup-skills`.
+
+### Codex (recommended: the skills only)
+
+In Jipup, **Integrations**, then **AI tools**, then **Codex** gives this block with your key in it. Paste it in your terminal, then quit and reopen Codex:
+
+```bash
+codex mcp remove jipup >/dev/null 2>&1
+mkdir -p ~/.codex && cat >> ~/.codex/config.toml <<'EOF'
+
+[mcp_servers.jipup]
+url = "https://app.jipup.com/api/mcp"
+http_headers = { Authorization = "Bearer jipup_..." }
+EOF
+codex plugin remove jipup@jipup-skills >/dev/null 2>&1
+codex plugin marketplace add Jipup/jipup-skills
+codex plugin marketplace upgrade jipup-skills
+codex plugin add jipup-skills@jipup-skills
 ```
-/plugin marketplace add Jipup/jipup-skills
-/plugin install jipup@jipup-skills
+
+It writes the Jipup server in `~/.codex/config.toml`, which the Codex CLI and the desktop app read, replacing a `jipup` server added before, and installs the skills, removing the `jipup` plugin if you had it. Check with `/mcp` in Codex that `jipup` is connected.
+
+Update with `codex plugin marketplace upgrade jipup-skills`.
+
+### Codex (the plugin with the MCP server)
+
+```bash
+export JIPUP_API_KEY="jipup_..."
+codex plugin marketplace add Jipup/jipup-skills
+codex plugin add jipup@jipup-skills
 ```
 
-The plugin adds the skills and connects the Jipup MCP server with `JIPUP_API_KEY`. Start Claude Code from a shell where the variable is set, then check with `/mcp` that `jipup` is connected.
+Start Codex from a shell where the variable is set, then check with `/mcp` in Codex that `jipup` is `connected`. If you added a `jipup` server to `~/.codex/config.toml` before, remove it (`codex mcp remove jipup`): it takes the place of the plugin's.
 
-If you connected Jipup before, with `claude mcp add` or a Jipup connector, remove that one (`claude mcp remove jipup`): Claude Code keeps a single server per address, and it may keep the old one, with its old key.
+Codex opens its MCP connections from a background server that keeps the environment it started with. If `/mcp` shows `jipup` as `failed (0 tools)` after you set or changed the key, quit Codex and, in your terminal (not in Codex), restart that server from the shell where the key is set:
 
-Update with `/plugin marketplace update jipup-skills`, then `/plugin update jipup@jipup-skills`.
+```bash
+codex app-server daemon stop
+codex
+```
+
+Update with `codex plugin marketplace upgrade jipup-skills`.
 
 ### Cursor, Windsurf, Copilot and others (skills.sh)
 
@@ -55,25 +115,6 @@ npx skills add Jipup/jipup-skills
 ```
 
 Then connect the Jipup MCP server as the [MCP server page](https://docs.jipup.com/mcp-server) shows for your client.
-
-### Codex
-
-```bash
-export JIPUP_API_KEY="jipup_..."
-codex plugin marketplace add Jipup/jipup-skills
-codex plugin add jipup@jipup-skills
-```
-
-The plugin adds the skills and connects the Jipup MCP server with `JIPUP_API_KEY`: start Codex from a shell where the variable is set, then check with `/mcp` in Codex that `jipup` is `connected`.
-
-Codex opens its MCP connections from a background server that keeps the environment it started with. If `/mcp` shows `jipup` as `failed (0 tools)` after you set or changed the key, quit Codex and, in your terminal (not in Codex), restart that server from the shell where the key is set:
-
-```bash
-codex app-server daemon stop
-codex
-``` If you added a `jipup` server to `~/.codex/config.toml` before, remove it (`codex mcp remove jipup`): it takes the place of the plugin's.
-
-Update with `codex plugin marketplace upgrade jipup-skills`.
 
 ## Try it
 
@@ -87,7 +128,7 @@ The agent answers in your language and writes to your CRM in it.
 
 ## Other environments
 
-`JIPUP_MCP_URL` points the plugin at another Jipup server address. Leave it unset to use `https://app.jipup.com/api/mcp`.
+`JIPUP_MCP_URL` points the `jipup` plugin at another Jipup server address. Leave it unset to use `https://app.jipup.com/api/mcp`.
 
 ## Links
 

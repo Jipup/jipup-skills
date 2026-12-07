@@ -1,16 +1,35 @@
 {
   "name": "jipup-skills",
-  "interface": { "displayName": "Jipup" },
+  "interface": {
+    "displayName": "Jipup"
+  },
   "metadata": {
     "description": "Jipup skills for Codex: clean, enrich, qualify and route your CRM records with Jipup."
   },
   "plugins": [
     {
       "name": "jipup",
-      "source": { "source": "local", "path": "./" },
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
       "category": "Sales & Marketing",
       "description": "Skills that let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup.",
-      "policy": { "installation": "AVAILABLE" }
+      "policy": {
+        "installation": "AVAILABLE"
+      }
+    },
+    {
+      "name": "jipup-skills",
+      "source": {
+        "source": "local",
+        "path": "./plugins/jipup-skills"
+      },
+      "category": "Sales & Marketing",
+      "description": "The Jipup skills alone, without the MCP server: for a Codex already connected to Jipup in ~/.codex/config.toml, as the Jipup app shows. Install one of jipup and jipup-skills, never both.",
+      "policy": {
+        "installation": "AVAILABLE"
+      }
     }
   ]
 }
