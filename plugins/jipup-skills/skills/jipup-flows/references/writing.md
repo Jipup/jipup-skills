@@ -62,7 +62,7 @@ The file holds only:
 | `onSchedule("0 8 * * 1", { timezone: "Europe/Paris", select: { segmentId: "105" } })` | On a schedule (cron), over the records of a segment |
 | `onManual()` | Only by hand (`launch_agent_run`) |
 
-`contact.updated` and `company.updated` carry the changes of the CRM's **standard properties only** (the list is on each event's page of the docs): a `where` on a custom property never holds, the flow never starts. Event triggers run by micro-batches of 60 seconds, at most `maxRecordsPerDay` records a day. A write of the flow itself never starts it again.
+`contact.updated` and `company.updated` carry the changes of the CRM's standard properties (the list is on each event's page of the docs) and of the custom properties an active flow names in its `where`: name the property in clear (`contains(ev.data.changes.properties, 'rdv_pris')`), `validate_flow` checks it exists on the portal. Jipup starts watching a custom property when the flow is turned on: a change in the first 3 minutes may not start it. Event triggers run by micro-batches of 20 seconds, at most `maxRecordsPerDay` records a day; a flow starts about a minute after the change. A write of the flow itself never starts it again.
 
 ## In `run`: steps, outputs, control
 

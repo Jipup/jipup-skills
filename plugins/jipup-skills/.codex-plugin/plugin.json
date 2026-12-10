@@ -1,7 +1,7 @@
 {
   "name": "jipup-skills",
   "description": "The Jipup skills alone, without the MCP server: for a Codex already connected to Jipup in ~/.codex/config.toml, as the Jipup app shows. They let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": { "name": "Jipup", "url": "https://www.jipup.com" },
   "homepage": "https://docs.jipup.com/skills",
   "repository": "https://github.com/Jipup/jipup-skills",

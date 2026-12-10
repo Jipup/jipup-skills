@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.6.1
+
+- `jipup-flows`: `contact.updated` and `company.updated` also carry the changes of the **custom properties** an active flow names in its `where`. Name the property in clear (`contains(ev.data.changes.properties, 'rdv_pris')`); `validate_flow` checks it exists on the portal. Jipup starts watching it when the flow is turned on, so a change in the first 3 minutes may not start it. The recipe that started on a standard property only (Target Account) says a custom checkbox works too.
+- `jipup-flows`: event triggers run by micro-batches of 20 seconds (60 before); a flow starts about a minute after the change in HubSpot.
+
 ## 0.6.0
 
 - A second plugin, `jipup-skills`: the same skills without the MCP server, for a Claude Code or a Codex already connected to Jipup with the command the Jipup app gives (`claude mcp add`, or the `[mcp_servers.jipup]` table of `~/.codex/config.toml`), so the key needs no environment variable and the desktop apps see it. Install one of `jipup` and `jipup-skills`, never both: the skills would be listed twice.

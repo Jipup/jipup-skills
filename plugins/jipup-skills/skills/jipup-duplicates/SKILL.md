@@ -3,7 +3,7 @@ name: jipup-duplicates
 description: "Find and merge duplicate contacts and companies in HubSpot with a Jipup duplicates agent: set it up with manual review and no automatic merge for its first runs, price and launch a run, read the suggested merges in pages, show a sample, and approve merges only on the user's explicit go-ahead, saying first that a merge cannot be undone. There is no merge tool outside the agent. Triggers: \"find duplicates in my CRM\", \"merge my duplicate contacts\", \"clean up duplicate companies\", \"what does Jipup match duplicates on\", \"review the duplicates waiting\", \"trouve les doublons\", \"fusionne mes doublons\", \"dédoublonne mes sociétés\", \"valide les doublons en attente\"."
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
