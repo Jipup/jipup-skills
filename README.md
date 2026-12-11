@@ -4,7 +4,7 @@ Agent skills that let Claude Code, Codex, Cursor and other AI agents work on you
 
 The skills tell the agent how to use Jipup safely:
 
-- it checks what your API key may do before anything else, and stops when a task needs a scope the key lacks;
+- it checks your API key and your workspace before anything else (any member of a workspace creates a key, and every key can do everything);
 - it counts for free, tries on 1 to 3 real records, and asks you once, with the number of records, the credits it expects to spend and your balance;
 - above 20 records it runs a step of 20 first, then asks for a credit cap for the rest, and reports after every batch;
 - it shows every CRM write as a dry run first, then writes with the same idempotency keys, in a named run you can find in Jipup;

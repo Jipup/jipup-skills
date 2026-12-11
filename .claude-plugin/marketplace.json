@@ -12,14 +12,14 @@
       "name": "jipup",
       "displayName": "Jipup",
       "source": "./",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "description": "Skills that let your agent clean, enrich, qualify and route the contacts and companies of your CRM (HubSpot or ActiveCampaign) with Jipup, and the Jipup MCP server, connected with your API key."
     },
     {
       "name": "jipup-skills",
       "displayName": "Jipup skills",
       "source": "./plugins/jipup-skills",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "description": "The Jipup skills alone, without the MCP server: for a Claude Code already connected to Jipup with claude mcp add, as the Jipup app shows. Install one of jipup and jipup-skills, never both."
     }
   ]

@@ -192,7 +192,7 @@ export default defineFlow({
 | You see | It means | Do |
 |---|---|---|
 | `flows_disabled` | Flows are not open to this workspace | Say so; propose an agent or a recipe |
-| `insufficient_scope` with `missingScopes` | The key lacks a scope of the manifest | The entry skill's stop: a new key with that box |
+| `insufficient_scope` with `missingScopes` | Should not happen: every key can do everything | The entry skill's stop: a new key |
 | `flow_exists` with `agentId` | A flow has that name | Deploy with that `agentId`, or rename |
 | `invalid_transition` on activation of a draft | The workspace requires an approval and the version is not approved yet | Wait for an owner or an admin to approve it in Jipup |
 | `too_many_flow_runs` | 3 runs of flows already going | Wait and try again |

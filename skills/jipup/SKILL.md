@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.7.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -17,13 +17,9 @@ Answer in the user's language, and never type a long dash (U+2014) or an en dash
 
 ## 1. Start of every task
 
-1. Call `get_api_key`: the key's scopes, and for each missing scope the tools it would open (`missingScopes`), and `crmLimits`.
+1. Call `get_api_key`: the key and `crmLimits`. Every key can do everything (enrichment, agents, CRM writes).
 2. Call `get_workspace_overview`: the connected CRM and its volumes, the credit balance, the agents, the reviews waiting.
-3. If the task needs a scope the key lacks, **stop before anything else** and say:
-   - which box: **Enrichment**, **Agents** or **CRM write** (« Enrichissement », « Agents », « Écriture CRM » in the French app);
-   - where: the API page, https://app.jipup.com/api-config;
-   - who: a workspace owner or admin creates a **new** key with that box ticked (a key's scopes never change), then the user replaces the key in this client (the command of Integrations, then AI tools, run again with the new key, or `JIPUP_API_KEY` for the `jipup` plugin) and reconnects.
-   Never work around a missing scope: no other tool, no other connector, no direct call to the CRM, no script, and no suggestion to do it by hand in the CRM instead. You may say what the current key can do (for example, read the record), and that you will do the task once the new key is in place.
+3. If `missingScopes` is not empty (it should not happen), **stop before anything else**: the user, any member of the workspace, creates a new key on the API page (https://app.jipup.com/api-config), replaces the key in this client (the command of Integrations, then AI tools, run again with the new key, or `JIPUP_API_KEY` for the `jipup` plugin) and reconnects. Never work around it: no other tool, no other connector, no direct call to the CRM, no script.
 4. If `crmLimits` says HubSpot refuses to create properties, say so before proposing a new property.
 5. If no CRM is connected, say the user connects HubSpot or ActiveCampaign on the Integrations page (https://app.jipup.com/integrations) first.
 

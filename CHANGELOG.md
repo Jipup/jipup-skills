@@ -2,6 +2,10 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.7.1
+
+- Every Jipup API key can do everything (enrichment, agents, CRM writes), and any member of the workspace creates one on the API page. The skills no longer ask for a box to tick or an owner or admin: if a key is ever refused for a missing scope, a new key replaces it.
+
 ## 0.7.0
 
 - `jipup-flows`: a flow can start on a HubSpot **deal**: `onCrmEvent("deal.created" | "deal.updated", { where, for })`. `for` is required: `"contacts"` runs the flow on each contact of the deal (20 at most), `"company"` on its primary company; the deal is read in `ev.data.deal` (stage with `won` and `closed`, pipeline, amount, owner, close date) and the stage before in `ev.data.previousStage`. "Moves to won" is written `ev.data.deal.stage.won && !ev.data.previousStage.won`. `deal.updated` needs a `where` naming what changes; `validate_flow` checks the stage and pipeline ids against the portal, and asks to reconnect HubSpot when the connection has no access to deals.

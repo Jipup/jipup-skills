@@ -3,7 +3,7 @@ name: jipup-health
 description: "Check that a Jipup workspace is healthy, read-only and free: agent runs that failed or ended partial in the last 7 days with their message, active agents, suggestions waiting for review and their age, failing webhook deliveries, the credit balance against the last 30 days of use (days left), the API key's scopes and the CRM connection's limits. Gives a short report, each problem with what to do. Also sets up an alert without asking: a webhook on run.completed, filtered on failed and partial runs, posted to Slack by n8n. Triggers: \"is Jipup healthy\", \"did my agents fail\", \"why did my agent run fail\", \"how long will my credits last\", \"anything waiting for review\", \"alert me when an agent fails\", \"mes agents tournent-ils bien\", \"santé de Jipup\", \"préviens-moi si un agent échoue\", \"combien de jours de crédits\"."
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.7.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -13,7 +13,7 @@ A short check of everything that can go wrong in a Jipup workspace without anyon
 
 ## Before anything
 
-Load the entry skill [`jipup`](../jipup/SKILL.md) first if it is not loaded yet. Call `get_api_key`, then `get_workspace_overview`, as in its section 1. Every check below needs only Read, except the webhooks, which need **Agents**: without it, run the other checks and say in the report that the webhooks were not checked, and which box opens them. A missing scope never stops this report.
+Load the entry skill [`jipup`](../jipup/SKILL.md) first if it is not loaded yet. Call `get_api_key`, then `get_workspace_overview`, as in its section 1. Every check below only reads.
 
 ## The checks
 
@@ -21,7 +21,7 @@ Run them all, then write the report. Keep counts and a few lines, never the raw 
 
 | Check | How | A problem when |
 |---|---|---|
-| Key and scopes | `get_api_key`: scopes, `missingScopes`, `legacy`, `crmLimits` | a scope the user's tasks need is missing; `crmLimits` lists a refusal |
+| Key | `get_api_key`: `missingScopes`, `crmLimits` | `missingScopes` is not empty; `crmLimits` lists a refusal |
 | CRM connection | `get_workspace_overview`: `crm` | `crm` is null (no CRM connected); a count is null (the CRM did not answer) |
 | Agents | `get_workspace_overview` or `list_agents`: active or not, last run, next run, `pendingReviews` | an active agent whose last run is old for its schedule; an active agent with no next run |
 | Failed and partial runs, 7 days | for each agent, `list_agent_runs` with `since` 7 days ago (keep `failed` and `partial`, count `success` and `stopped`) | any `failed`; a `partial` that comes back run after run |
@@ -66,7 +66,7 @@ What to do, by problem:
 | Reviews waiting | The recipe that settles them (duplicates: [`jipup-duplicates`](../jipup-duplicates/SKILL.md)), or the agent's page in Jipup |
 | Webhook turned off or giving up | Check the receiver, turn the webhook back on and send again from the Integrations page |
 | Credits running out | The Credits page; owners and admins already get an email when the balance runs low |
-| A missing scope | The box and the API page, as in the entry skill |
+| A key that cannot do everything | A new key on the API page, as in the entry skill |
 
 Never retry, relaunch or settle anything from this skill: propose it, and let the user ask.
 

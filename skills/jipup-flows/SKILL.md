@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.7.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -41,7 +41,7 @@ The Agents assistant in Jipup prepares a flow's plan with the user and gives the
 ## 1. What it needs
 
 - **Flows open to the workspace.** The flow tools (`validate_flow` and the others below) are listed only for a workspace in the flows pilot. If they are missing while the key has the Agents scope, say that flows are not open to this workspace yet and that the user can write to the Jipup team to take part; propose an agent or a recipe of the other skills meanwhile. Never write a flow you cannot validate.
-- **Scopes.** Agents for every flow tool. To deploy or activate, the key must also hold every scope of the flow's manifest (`insufficient_scope` lists the `missingScopes`): Enrichment for the paid blocks, CRM write for any write, deletion or Slack message. Same stop as the entry skill when one is missing.
+- **Key.** Every key can deploy and activate any flow. An `insufficient_scope` gets the entry skill's stop: a new key.
 - **CRM.** HubSpot for everything. On ActiveCampaign there are no CRM change events (`onCrmEvent`): a flow starts by its schedule, a Jipup event or by hand, and there is no owner, so no `j.route` nor `j.assignOwner`.
 
 ## 2. Gather the facts, for free
