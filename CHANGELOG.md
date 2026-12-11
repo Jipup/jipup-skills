@@ -2,6 +2,10 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.7.2
+
+- `jipup-flows`: a flow started by a deal writes on **the deal itself**: `j.updateRecord`, `j.addNote`, `j.createTask` (a task associated with the deal) and `j.getRecord` take `on: { object: "deal", id: "{{ev.data.deal.id}}" }`, in a flow whose every trigger is a deal event. With `for: "contacts"`, one note or task per deal goes under `if (c.id == ev.data.deal.contactIds[0])`.
+
 ## 0.7.1
 
 - Every Jipup API key can do everything (enrichment, agents, CRM writes), and any member of the workspace creates one on the API page. The skills no longer ask for a box to tick or an owner or admin: if a key is ever refused for a missing scope, a new key replaces it.

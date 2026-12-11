@@ -3,7 +3,7 @@ name: jipup-health
 description: "Check that a Jipup workspace is healthy, read-only and free: agent runs that failed or ended partial in the last 7 days with their message, active agents, suggestions waiting for review and their age, failing webhook deliveries, the credit balance against the last 30 days of use (days left), the API key's scopes and the CRM connection's limits. Gives a short report, each problem with what to do. Also sets up an alert without asking: a webhook on run.completed, filtered on failed and partial runs, posted to Slack by n8n. Triggers: \"is Jipup healthy\", \"did my agents fail\", \"why did my agent run fail\", \"how long will my credits last\", \"anything waiting for review\", \"alert me when an agent fails\", \"mes agents tournent-ils bien\", \"santé de Jipup\", \"préviens-moi si un agent échoue\", \"combien de jours de crédits\"."
 license: MIT
 metadata:
-  version: "0.7.1"
+  version: "0.7.2"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
