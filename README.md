@@ -25,7 +25,7 @@ The skills tell the agent how to use Jipup safely:
 
 ## Install
 
-You need a Jipup API key, created by a workspace owner or admin on the [API page](https://app.jipup.com/api-config). Tick the scopes the agent needs: **Enrichment** for paid lookups, **Agents** to drive CRM agents, **CRM write** to write to your CRM. The key spends your workspace credits: never put it in a shared file.
+You need a Jipup API key, which any member of the workspace creates on the [API page](https://app.jipup.com/api-config). Every key can do everything: paid lookups, CRM agents and writing to your CRM. The key spends your workspace credits: never put it in a shared file.
 
 ### Which plugin
 

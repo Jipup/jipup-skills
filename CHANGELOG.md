@@ -2,6 +2,14 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.7.0
+
+- `jipup-flows`: a flow can start on a HubSpot **deal**: `onCrmEvent("deal.created" | "deal.updated", { where, for })`. `for` is required: `"contacts"` runs the flow on each contact of the deal (20 at most), `"company"` on its primary company; the deal is read in `ev.data.deal` (stage with `won` and `closed`, pipeline, amount, owner, close date) and the stage before in `ev.data.previousStage`. "Moves to won" is written `ev.data.deal.stage.won && !ev.data.previousStage.won`. `deal.updated` needs a `where` naming what changes; `validate_flow` checks the stage and pipeline ids against the portal, and asks to reconnect HubSpot when the connection has no access to deals.
+
+## 0.6.2
+
+- `jipup-flows`: `contact.updated` and `company.updated` carry the value each property had **before** the change, standard and custom properties alike (`ev.data.changes.before.x`, null when it was empty or unknown). A flow that starts when a property moves to a value says so in its `where` (`ev.data.changes.values.rdv_pris == 'true' && ev.data.changes.before.rdv_pris != 'true'`), and can say where it comes from (`ev.data.changes.before.lifecyclestage == 'lead'`).
+
 ## 0.6.1
 
 - `jipup-flows`: `contact.updated` and `company.updated` also carry the changes of the **custom properties** an active flow names in its `where`. Name the property in clear (`contains(ev.data.changes.properties, 'rdv_pris')`); `validate_flow` checks it exists on the portal. Jipup starts watching it when the flow is turned on, so a change in the first 3 minutes may not start it. The recipe that started on a standard property only (Target Account) says a custom checkbox works too.

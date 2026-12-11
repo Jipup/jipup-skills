@@ -3,7 +3,7 @@ name: jipup-job-changes
 description: "Find which contacts of a CRM (HubSpot or ActiveCampaign) changed jobs, got promoted or left their company, with Jipup: once on a short list in the conversation, or every week with a Jipup job change agent. Checks a few contacts first, shows every CRM write as a dry run, and for a recurring watch or more than about 100 contacts creates the agent inactive, prices its first run of 10 and turns it on only with the user's go-ahead. Triggers: \"who changed jobs among my customers\", \"track job changes\", \"did my champions leave\", \"watch this list for job moves every week\", \"qui a changé de poste\", \"suis les changements de poste de mes clients\", \"mes contacts ont-ils quitté leur entreprise\", \"détecte les départs\"."
 license: MIT
 metadata:
-  version: "0.6.1"
+  version: "0.7.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
