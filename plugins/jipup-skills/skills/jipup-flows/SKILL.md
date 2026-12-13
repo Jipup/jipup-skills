@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.7.2"
+  version: "0.8.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -23,7 +23,7 @@ Every reply here, the plan, the manifest, the results of a dry run, is written w
 
 These requests come back often; each has its recipe in [references/patterns.md](references/patterns.md), read it when the request is one of them:
 
-1. **Find, then create what is missing**: the decision makers of a company (`j.findPeople`), their emails found and checked, created in the CRM attached to the company (`j.createRecord` with `forEach`).
+1. **Find, then create what is missing**: the decision makers of a company (`j.findPeople`), their emails found, created in the CRM attached to the company (`j.createRecord` with `forEach`).
 2. **Account view**: the other records of the account (`j.search`), then a decision on them, and writes on those records (`on:`).
 3. **Wait**: `j.wait` pauses the record 1 hour to 90 days, `unless` ends it early ("follow up in 3 days if no owner came"). Past 90 days, or for a date the CRM should show, a date on the record and a batch flow every day.
 4. **Ask a person first**: `j.approve` asks the owner (or a channel) on Slack and in Jipup, and the flow follows the answer ("ask the rep before creating the contacts").
@@ -74,9 +74,14 @@ Write `flows/<name>.flow.ts` in the user's project (or where they say). The shap
 - every step has a unique name, in the user's language: it is what the trace and the flow's page in Jipup show;
 - texts the flow writes into the CRM or sends on Slack are in the user's language, plain, without long dashes, en dashes or emoji, and never name a data provider;
 - an enrichment fills `c` in memory only: what the user wants kept in the CRM is written by `j.updateRecord`;
+- an email `j.enrichContact` finds is taken as valid: never add `j.verifyEmail` after it on your own, nor propose it. `emailCertainty` (`verified`, `probable`, `unknown`, `""` without an email) says what the data provider said of it, for free; `j.verifyEmail` after an enrichment only when the user asks for a check (1 credit an email);
 - before writing a dropdown property, read its options with `list_crm_properties` (`search` on its name): it takes only their internal values. A value an enrichment returns is rarely one of them (LinkedIn's industry « Software Development » is not HubSpot's `COMPUTER_SOFTWARE`), and HubSpot refuses it at the run, which a dry run does not catch: pick the option with `if`, or write the raw value to a text property;
 - a word looked for in a text (a `j.score` rule, an `if`, an exclusion) is a whole word: `contains` alone finds `intern` in « International » (see « A word in a text is a whole word » in the reference);
-- lists come from `j.search` and `j.findPeople`; a step repeats over a list with `forEach` (40 elements, one level, no `if` per element), and writes on a record the run obtained with `on:`.
+- lists come from `j.search` and `j.findPeople`; a step repeats over a list with `forEach` (40 elements, one level, no `if` per element: keep some elements with `where: "item.email != ''"`). Qualify the people found before paying for them: `j.qualifyPerson` with `forEach` and `jobTitle: "{{item.jobTitle}}"` (12 people at most, a list bounded before the run), then `where: "item.qualified"` on the enrichment and the creation, and writes on a record the run obtained with `on:`. Never a guard on the first element (`if (x[0].email != "")`): it decides for the whole list;
+- `j.search` takes `filters` (AND) or `filterGroups` (OR), a **list of lists** of conditions, never objects: 5 groups of 5 conditions, 18 conditions plus groups in all, 3 searches per record; `in` matches exact values only, so a job title takes `contains`;
+- `j.createRecord` of a person found by `j.findPeople` takes `fromPerson: "{{item}}"`: Jipup writes everything known (name, email, job title, LinkedIn URL and mobile where the workspace maps them, city, country, company), `values` only for what it lacks or should replace; a contact created with its email and name only escapes the next checks. `onFound: "fill"` also completes a record found, in its empty properties only, never over a value: say it in the plan, the approval screen shows it;
+- "when a deal is won" (or reaches a stage) is two triggers: `deal.updated` for the move and `deal.created` for a deal created at that stage. `for: "contacts"` runs on the contacts of **the deal** (20 at most, the most recently created), not of its company, and a deal without contacts starts nothing: say both in the plan. When the user means the contacts of the account ("each contact of the customer"), write `for: "companyContacts"`: the contacts of the deal's company, deal or not, 20 at most, the most recently created;
+- an event trigger usually starts the flow one to two minutes after the change in HubSpot.
 
 The package `@jipup/flows` gives the editor the types (`npm install --save-dev @jipup/flows` where it is published). Jipup does not need it: `validate_flow` is the reference.
 
@@ -85,7 +90,9 @@ The package `@jipup/flows` gives the editor the types (`npm install --save-dev @
 Call `validate_flow` with the whole file on every draft. It is free and runs nothing.
 
 - `valid: false`: fix each refusal at its line, with what it says to write instead, and call again. Never work around a refusal with another construction that hides the same thing.
-- `valid: true`: read the `manifest` and say it in plain words: triggers, bricks and their scopes, what it writes, deletes and sends, outgoing calls and their secrets, the credit cap; and when present, `creates` (the steps that create, the objects, `perDay`), `otherRecords` (steps that write on other records), `searches`, and `forEach` (the steps repeated, 40 elements at most). `pendingBricks` lists blocks Jipup cannot run yet: the flow validates but will not run; say so.
+- What it checks before any run: the shape of `j.search`'s `filters` and `filterGroups`, and the CRM properties and values of `j.search`, `j.updateRecord` and `j.createRecord` written as they are (an unknown or read-only property, a dropdown option that does not exist, a value of the wrong type). A name or a value built with `{{ }}` is checked only when the flow runs: `test_flow` is still the test of those.
+- `warnings` may say that a `deal.updated` trigger on the stage has no `deal.created` next to it: a deal created directly at that stage would not start the flow. Add the `deal.created` trigger unless the user only wants the deals that move.
+- `valid: true`: read the `manifest` and say it in plain words: triggers, bricks and their scopes, what it writes, deletes and sends, outgoing calls and their secrets, the credit cap; and when present, `creates` (the steps that create, the objects, `perDay`), `otherRecords` (steps that write on other records), `searches`, and `forEach` (the steps repeated, 40 elements at most, 12 for `j.qualifyPerson`). `pendingBricks` lists blocks Jipup cannot run yet: the flow validates but will not run; say so.
 
 ## 5. Try it: the dry run
 
@@ -96,9 +103,11 @@ Call `validate_flow` with the whole file on every draft. It is free and runs not
 3. It waits up to 45 seconds; `status: running` is read again with `get_flow_test`.
 4. Show per record each step and what it would have done, as a short table, and the credits billed. A step that failed says why: fix the file, validate, try again.
 
-Find People, the email lookups and checks are real in a dry run; `j.createRecord` creates nothing (`outcome: would_create`, no id), and a write `on:` such a record has nothing to simulate. `j.search` reads for real, free. A flow of companies is tried on company ids.
+Find People, the email lookups and the email checks (`j.verifyEmail`) are real in a dry run; `j.createRecord` creates nothing (`outcome: would_create`, no id), and a write `on:` such a record has nothing to simulate. `j.search` reads for real, free. A dry run of a deployed flow is served the `j.findPeople` searches its real runs made in the last 30 days, for free; the dry run of a file not deployed yet pays its searches. A flow of companies is tried on company ids.
 
-A dry run never pauses: `j.wait` says how long the record would have waited and goes on (`unless` evaluated once, on the record as it is); `j.approve` asks nobody, creates no card and follows the first choice. To try another branch, pass `answers` with the step's name: `{ "owner's approval": "Ignore" }` (or `"expired"`). Try each branch the user cares about, the one that creates or deletes included. `j.recall` reads the real memory; `j.remember` writes nothing and says what it would have written.
+A dry run never pauses: `j.wait` says how long the record would have waited and goes on (`unless` evaluated once, on the record as it is); `j.approve` asks nobody, creates no card and follows the first choice. To try another branch, pass `answers` with the step's name: `{ "owner's approval": "Ignore" }` (or `"expired"`). Try each branch the user cares about, the one that creates or deletes included.
+
+A branch the records do not reach (nobody changed jobs, nobody qualifies) is tried with `overrides`: by step name, the output a read, a judge or an enrichment gives instead of calling its brick, `{ "job change": { "jobChange": "changed", "newCompany": "Globex", "newJobTitle": "CMO" } }`. Only `detectJobChange`, `qualifyPerson`, `qualifyCompany`, `enrichContact`, `verifyEmail`, `findPeople`, `runPrompt`, `getRecord`, `search`; what is left out is empty (`""`, `false`, `[]`); a `forEach` step takes one element's output, given to each element. That step is not called nor billed (`overridden: true`), the steps after it run on it, writes simulated. Never switch a flow on whose main branch has not run once: force it, and say to the user which outputs were forced. `j.recall` reads the real memory; `j.remember` writes nothing and says what it would have written.
 
 A batch flow tried without `recordIds` nor `segmentId` takes the first 10 records of its `select` and runs its four parts on them, `then` included under `lot`. A round robin with `assign: false` gives each record the turn of its position in the batch: the dry run shows the owners the real run gives those records.
 
@@ -109,7 +118,7 @@ Show the manifest once more, then `deploy_flow` with the file (and the `planId` 
 - `flow_exists`: a flow of that name exists; pass its `agentId` to add a version.
 - `created: false`: the same schema as the latest version, nothing new.
 - Read `triggers` in the answer: what activation will arm, what it leaves out and why (`notArmed`), and `limits` (the records per day on its events, 200 by default).
-- Read `approvals`: each `j.approve`, whom it asks, on what, its answers, its expiry, and the steps that run only after its answer (`decides`). Say its `summary` to the user. `warnings` says when Slack is not connected: the requests will wait in Jipup only.
+- Read `approvals`: each `j.approve`, whom it asks, on what, its answers, its expiry, and the steps that run only after its answer (`decides`). Say its `summary` to the user. `warnings` (also in `validate_flow` and `activate_flow`) says when Slack is not connected: a `j.slack` would fail and send nothing (connect Slack before switching the flow on), a request would wait in Jipup only. A `j.slack` with `to:` reaches a person by email: it must be the email of a HubSpot owner and of a member of the connected Slack, else the message goes to the default channel. Tell the user.
 
 ## 7. An approval in Jipup, only where the workspace requires it
 
@@ -131,6 +140,7 @@ Where the approval is required, a draft is refused (`invalid_transition`) until 
 
 ## 9. Follow, explain, change, stop
 
+- A flow that did not start: `list_flow_triggers` lists the events it received, started or ignored with why (`notable: true` for the ones to read: `deal_without_record` when a deal has no contact, `daily_cap`...). No event at all: no change matched its triggers, or it was off.
 - Runs: `list_agent_runs`, then `get_agent_run`: its `flow` gives each record's steps, the failed ones first, and for a batch run the place of each record in the lot (`batch`: kept or left out by `keep`, and why) and the steps of `then` once for the whole lot (`lot`).
 - One record: `trace_crm_record` shows the flow's steps on it, and on a `j.route` step why it went to that owner. Explain from the trace, never from a guess (entry skill, section 6b).
 - Records that wait: a run whose records are all done or paused is `waiting`; it ends when its last record does. `get_agent_run` gives the records waiting and when they wake; `trace_crm_record` shows the wait and, for a request, the answer and who gave it.
@@ -182,6 +192,7 @@ A creation (`j.createRecord`) is approved like a deletion: it goes into a flow o
 | `get_flow_test` | Agents |
 | `deploy_flow` | Agents |
 | `get_flow` | Agents |
+| `list_flow_triggers` | Agents |
 | `activate_flow` | Agents |
 | `retire_flow_version` | Agents |
 | `list_flow_secrets` | Agents |

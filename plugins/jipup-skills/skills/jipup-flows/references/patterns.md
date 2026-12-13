@@ -6,7 +6,7 @@ The recipes the users of flows ask for most, each written as a flow you can adap
 
 **When:** "for each target account, find the decision makers and add the missing ones to HubSpot", "prospecte ces sociétés", "trouve les décideurs et crée-les dans le CRM". A flow on companies: its record `c` is the company. **It needs a `company.*` trigger**: with `onManual()` alone, a flow runs on contacts. When the user wants to launch it by hand only, keep `onManual()` and add `company.updated` with a `where` on the Target Account checkbox (below), and say so in the plan: it is the way to pick companies, in Jipup or by ticking.
 
-**Read first, for free:** the company property that starts it, a **standard** one (`hs_is_target_account`, Target Account, is the usual checkbox): `company.updated` and `contact.updated` carry the changes of standard properties (the list is on the event's page, docs.jipup.com/events/company-updated) and of the custom properties an active flow names in its `where`; the personas the user wants (titles in French and English, masculine and feminine: titles are matched word by word and never translated), the owner who gets the message (`list_crm_owners`), and whether a property should keep the email status.
+**Read first, for free:** the company property that starts it, a **standard** one (`hs_is_target_account`, Target Account, is the usual checkbox): `company.updated` and `contact.updated` carry the changes of standard properties (the list is on the event's page, docs.jipup.com/events/company-updated) and of the custom properties an active flow names in its `where`; the personas the user wants (titles in French and English, masculine and feminine: titles are matched word by word and never translated), the owner who gets the message (`list_crm_owners`), and whether a property should keep the provider's certainty about the email (`emailCertainty`, optional).
 
 ```ts
 import { defineFlow, onCrmEvent, onManual, count } from "@jipup/flows";
@@ -15,6 +15,15 @@ const PERSONAS = [
   { name: "Leadership", titles: ["CEO", "Founder", "Co-founder", "Directeur général", "Directrice générale"], maxContacts: 2 },
   { name: "Sales", titles: ["Head of Sales", "VP Sales", "Directeur commercial", "Directrice commerciale"], maxContacts: 1 },
 ];
+
+// Who is worth an email: the levels and departments are codes of get_qualification_taxonomy.
+// Each persona writes its five keys, an unused list empty: validate_flow refuses a persona without one.
+const TARGET = {
+  personas: [
+    { name: "Leadership", departments: [], levels: ["direction_generale"], titles: ["CEO", "Founder", "Directeur général"], exclusions: ["Assistant", "Intern"] },
+    { name: "Sales leaders", departments: ["commerce_ventes"], levels: ["directeurs", "responsables"], titles: [], exclusions: ["Assistant", "Intern"] },
+  ],
+};
 
 export default defineFlow({
   name: "Account prospecting",
@@ -35,8 +44,11 @@ export default defineFlow({
       companyLinkedinUrl: "{{coalesce(c.company.linkedinUrl, c.crm.linkedin_company_page)}}",
     });
     if (count(people.results) == 0) return;
+    // Judge each person before paying for an email: only the qualified ones go on.
+    const fits = j.qualifyPerson("the right people", c, { forEach: "people.results", jobTitle: "{{item.jobTitle}}", criteria: TARGET });
     const emails = j.enrichContact("their emails", c, {
-      forEach: "people.results",
+      forEach: "fits",
+      where: "item.qualified",
       type: "email",
       firstName: "{{item.firstName}}",
       lastName: "{{item.lastName}}",
@@ -44,18 +56,12 @@ export default defineFlow({
       companyName: "{{c.company.name}}",
       domain: "{{c.company.domain}}",
     });
-    const checked = j.verifyEmail("check the emails", c, { forEach: "emails", email: "{{item.email}}" });
     const made = j.createRecord("create the missing contacts", c, {
-      forEach: "checked",
+      forEach: "emails",
+      where: "item.qualified && item.email != ''",
       object: "contact",
-      values: {
-        email: "{{item.email}}",
-        firstname: "{{item.firstName}}",
-        lastname: "{{item.lastName}}",
-        jobtitle: "{{item.jobTitle}}",
-        "contact.linkedinProfileUrl": "{{item.linkedinUrl}}",
-        email_status: "{{item.emailStatus}}",
-      },
+      fromPerson: "{{item}}",
+      onFound: "fill",
       companyId: "{{c.company.id}}",
       triggerAgents: false,
     });
@@ -67,11 +73,15 @@ export default defineFlow({
 
 How it works:
 
-- **The chain goes through one list.** `j.findPeople` gives people without email; `j.enrichContact` with `forEach` gives each of them back with `email`; `j.verifyEmail` with `forEach` gives each back with `emailStatus`; `j.createRecord` with `forEach` makes them. Each step reads the list of the step before, never `c` (a `forEach` on an enrichment without `item` in its settings is refused).
+- **The chain goes through one list.** `j.findPeople` gives people without email; `j.qualifyPerson` with `forEach` gives each of them back with its verdict (`qualified`, `persona`, `reason`); `j.enrichContact` with `forEach` and `where: "item.qualified"` gives the qualified ones back with `email` and `emailCertainty` (the others come back as they were, not billed); `j.createRecord` with `forEach` makes them.
+- **The email found is taken as valid.** No `j.verifyEmail` after `j.enrichContact`: Jipup keeps what its data provider gives out. `emailCertainty` says what the provider said of it (`verified`, `probable`, `unknown`), free, and can be written to a property the user creates. A check of its own (`j.verifyEmail`, 1 credit an email) only when the user asks for one. Each step reads the list of the step before, never `c` (a `forEach` on an enrichment without `item` in its settings is refused).
+- **Judge before paying.** `j.findPeople` matches titles word by word: it brings back assistants and namesakes. `j.qualifyPerson` with `forEach` reads each title as a whole against `TARGET`, for the price of a judgement, and the paid steps after it keep `where: "item.qualified"`. It goes through 12 people at most (each judgement takes about 10 seconds, in the record's 5 minutes), so the `maxContacts` of `j.findPeople` must add up to 12 at most (3 per persona by default, so 4 personas pass as they are): past that, `validate_flow` refuses the step.
+- **Everything known goes in the CRM.** `fromPerson: "{{item}}"` writes the person as the chain left it: first and last name, email, job title, LinkedIn URL and mobile (to the properties the workspace chose), city, country, company name. `values` adds what the person does not carry (`values: { email_certainty: "{{item.emailCertainty}}" }` for a property the user created) and wins for the same property. A contact created with its email and name only escapes the next checks: a search on `jobtitle` misses it, a job change cannot be checked without its LinkedIn URL. On ActiveCampaign, the job title, company, city and country are not written (`unmapped` lists them).
+- **A contact already there is completed, never overwritten.** `onFound: "fill"` writes the values into the empty properties of a record found (`filled` lists them), never over what a person typed. Leave it out to touch nothing on a record found; to replace a value, `j.updateRecord` with `on:` the record found.
 - **Never a duplicate.** `j.createRecord` looks for the record first (email, LinkedIn URL, then first and last name at the company): one already there comes back `found: true` with its id, is not created, and does not count in the cap. `j.search` is not needed for that.
 - **A company HubSpot creates by itself.** When the portal's setting « Create and associate companies with contacts » is on, a contact whose email is not at its company's domain makes HubSpot create a company of that domain, outside the flow. Create the contact with `companyId: "{{c.company.id}}"`, or tell the user they can turn the setting off in HubSpot.
 - **A relaunch does not pay the search again.** The same `j.findPeople` (same company, same settings) the same flow made in the last 30 days is served again for free; past 30 days, or with other settings, it is billed again.
-- **No condition per element.** A `forEach` step takes no `if`: a person whose email is undeliverable is still created, with its status written (`email_status` above, a property the user creates). If the user wants only valid emails in the CRM, say it cannot be filtered per element in this version and propose to write the status, then a segment on it.
+- **Only the people worth creating: `where`.** A `forEach` step takes no `if`, but `where: "<expression>"` keeps the elements where it holds, `item` in it: above, a person not qualified or without email is not created (no call, no credit, no write, `null` in the output, counted as skipped in the trace). Never guard the step with `if (emails[0].email != "")`: that reads the first element only.
 - **Writing on what was created.** `on: { object: "contact", id: "{{item.id}}" }` with `forEach: "made"`: a note, a task, an owner on each record created or found.
 
 **What the user approves, on top of the usual moments.** A creation goes into a flow only when the user asked for new records in their own words, like a deletion. In the plan, before writing the file, say:
@@ -79,7 +89,7 @@ How it works:
 - that the flow **creates up to N contacts a day** (`maxCreatesPerDay`, 200 when left out: propose a low number for a start, such as 20), looked for first so as never to create a duplicate;
 - that new contacts may count on their HubSpot bill (marketing contacts), and that a creation by a flow listening to `contact.created` does not start it again;
 - which steps write on other records than the flow's (`on:`);
-- the worst cost per company: the page (1), the people (1 each, the sum of the `maxContacts` held), an email each (5), a check each (1).
+- the worst cost per company: the page (1), the people (1 each, the sum of the `maxContacts` held), a judgement each, an email (5) and a check (1) for each qualified one.
 
 The manifest says it again (`creates`: steps, objects, `perDay`; `otherRecords`; `forEach`), and the approval screen shows it in red, like a deletion: "Creates up to N contacts a day, looked for first so as never to create a duplicate".
 
@@ -98,7 +108,7 @@ The manifest says it again (`creates`: steps, objects, `perDay`; `otherRecords`;
 
 **When:** "when a contact is created, check whether we already work with their company", "préviens le propriétaire du client quand un nouveau contact arrive chez lui", "if a decision maker is already qualified at this account". A flow sees one record at a time; `j.search` gives it the rest of the account.
 
-**Read first, for free:** try the search itself with `search_crm_records` and the same filters on a real company of the user: it shows what the flow's step will return, and that the properties exist. On HubSpot, the other contacts of a company are searched by their email domain (`hs_email_domain`): the associated company (`associatedcompanyid`) is a hidden property the search refuses.
+**Read first, for free:** try the search itself with `search_crm_records` and the same filters on a real company of the user: it shows what the flow's step will return, and that the properties exist. On HubSpot, the other contacts of a company are those associated with it: `{ property: "associations.company", operator: "eq", value: "{{c.company.id}}" }` (`associations.contact` gives the companies of a contact, `associations.deal` the contacts or companies of a deal). `eq` and a record id only; it combines with the other conditions. Do not search by email domain (`hs_email_domain`): it misses a contact whose email has another domain than the company's (`doctolib.com` for `doctolib.fr`).
 
 ```ts
 import { defineFlow, onCrmEvent, count } from "@jipup/flows";
@@ -108,11 +118,11 @@ export default defineFlow({
   trigger: onCrmEvent("contact.created"),
   creditsPerRunMax: 0,
   run(c, j) {
-    if (!c.company.id || !c.company.domain) return;
+    if (!c.company.id) return;
     const customers = j.search("customers of the account", {
       object: "contact",
       filters: [
-        { property: "hs_email_domain", operator: "eq", value: "{{c.company.domain}}" },
+        { property: "associations.company", operator: "eq", value: "{{c.company.id}}" },
         { property: "lifecyclestage", operator: "eq", value: "customer" },
         { property: "hs_object_id", operator: "neq", value: "{{c.id}}" },
       ],
@@ -141,6 +151,35 @@ How it works:
 - **ActiveCampaign:** a search is a segment or one exact email only; the account view by domain is not possible there.
 
 **What the user approves:** the plan says which records the flow writes on besides its own (`on:`), and the flow's page in Jipup shows "Also writes to other records than the flow's". The dry run needs a contact whose company really has a customer: ask the user for one, or prepare a pair of test records with them.
+
+**When a deal is won, every contact of the account:** "quand une affaire est gagnée, pour chaque contact du compte", "check the customer's contacts when the deal closes". No search needed: the trigger runs on the company's contacts itself, deal or not, one run each.
+
+```ts
+import { defineFlow, onCrmEvent } from "@jipup/flows";
+
+export default defineFlow({
+  name: "Won deal: check the account's contacts",
+  triggers: [
+    onCrmEvent("deal.updated", { where: "ev.data.deal.stage.won && !ev.data.previousStage.won", for: "companyContacts" }),
+    onCrmEvent("deal.created", { where: "ev.data.deal.stage.won", for: "companyContacts" }),
+  ],
+  creditsPerRunMax: 30,
+  run(c, j, ev) {
+    const job = j.detectJobChange("job change", c, { onError: "continue" });
+    if (job.jobChange == "departure") {
+      j.addNote("note", c, { text: "Left {{c.company.name}} before {{ev.data.deal.name}} was won." });
+    }
+    // One task per deal, whichever contact gets there first.
+    const once = j.remember("once per deal", c, { key: "deal:{{ev.data.deal.id}}", value: "{{c.id}}", onlyIfAbsent: true });
+    if (once.written) {
+      j.createTask("kick-off task", c, { on: { object: "deal", id: "{{ev.data.deal.id}}" }, subject: "Kick off {{ev.data.deal.name}}", dueAt: "{{inDays(1)}}" });
+    }
+  },
+});
+```
+
+- 20 contacts at most per deal, the most recently created; each counts in `maxRecordsPerDay` (200 by default). `list_flow_triggers` says how many were left out (`company_contacts_limit`).
+- A contact on the deal but not associated with its company is not taken; a company without contacts starts nothing (`company_without_contacts`).
 
 ## 3. Wait, then act: `j.wait`
 
@@ -205,7 +244,7 @@ export default defineFlow({
       expiresInDays: 5,
     });
     if (ok.choice == "Create") {
-      j.createRecord("create the decision makers", c, { forEach: "emails", object: "contact", values: { email: "{{item.email}}", firstname: "{{item.firstName}}", lastname: "{{item.lastName}}" }, companyId: "{{c.company.id}}", reason: "Approved by {{ok.by}}", triggerAgents: false });
+      j.createRecord("create the decision makers", c, { forEach: "emails", object: "contact", fromPerson: "{{item}}", companyId: "{{c.company.id}}", reason: "Approved by {{ok.by}}", triggerAgents: false });
     }
   },
 });

@@ -3,7 +3,7 @@ name: jipup-job-changes
 description: "Find which contacts of a CRM (HubSpot or ActiveCampaign) changed jobs, got promoted or left their company, with Jipup: once on a short list in the conversation, or every week with a Jipup job change agent. Checks a few contacts first, shows every CRM write as a dry run, and for a recurring watch or more than about 100 contacts creates the agent inactive, prices its first run of 10 and turns it on only with the user's go-ahead. Triggers: \"who changed jobs among my customers\", \"track job changes\", \"did my champions leave\", \"watch this list for job moves every week\", \"qui a changé de poste\", \"suis les changements de poste de mes clients\", \"mes contacts ont-ils quitté leur entreprise\", \"détecte les départs\"."
 license: MIT
 metadata:
-  version: "0.7.2"
+  version: "0.8.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -58,7 +58,7 @@ The discipline, in six lines (the whole of it: [discipline](../jipup/references/
    - target: the segment by its id (`{"type":"segment","segmentId"}`), never filters that imitate it;
    - schedule: weekly or monthly (a job change is rarely urgent);
    - `maxRecords`: a cap per run that bounds the cost;
-   - under `skillSettings.job_change`: the notes and the owner task (`actions`); the new work email after a change (`enrichEmail`, billed when found; `overwrite: false` keeps an email already in the CRM); **the mobile (`enrichMobile`) stays off** unless the user asks for it, and then only on qualified contacts (`qualification`); `clearOldEmail` only on request.
+   - under `skillSettings.job_change`: the notes and the owner task (`actions`); the new work email after a change (`enrichEmail`, billed when found; on a change of company the email found always replaces the CRM one, so to keep it, leave `enrichEmail` off); **the mobile (`enrichMobile`) stays off** unless the user asks for it, and then only on qualified contacts (`qualification`); `clearOldEmail` only on request.
 4. **Create it inactive** with `create_agent`. Nothing runs and nothing is billed yet. Never create the same agent twice: on an error, read `list_agents` before calling again.
 5. **Price the first run** with `estimate_agent_run`. Until one run has finished, it is held to 10 contacts (`firstRunLimit: true`): keep it, it is the trial. Show the range (`credits.billedWithoutResult` to `credits.atMost`) against `credits.balance`, and wait.
 6. **Launch it** with `launch_agent_run` and the `estimateId` (valid 10 minutes: estimate again if older). Follow it with `get_agent_run`, then show what it did with `list_agent_run_actions`: a short table of the job changes found and what was written.

@@ -3,7 +3,7 @@ name: jipup-complete-records
 description: "Fill the empty fields of CRM contacts and companies (HubSpot or ActiveCampaign) with Jipup: LinkedIn URL, job title and location, work email, company LinkedIn page, industry and headcount, website domain, French legal data (SIREN). Finds the records with empty fields for free, reads what the workspace already paid for first, tries on a few records, writes only into empty fields (never over a filled value without the user's go-ahead) after a dry run, and sets up a Jipup enrichment agent for a recurring job. The mobile phone only on an explicit request, on qualified records. Triggers: \"fill the missing emails\", \"fill the empty job titles with Jipup\", \"complete my contacts\", \"add the LinkedIn URL to my contacts\", \"my companies have no industry\", \"enrich the empty fields\", \"complète mes fiches\", \"il manque les emails\", \"ajoute les SIREN\", \"remplis les champs vides\", \"enrichis les contacts sans poste\"."
 license: MIT
 metadata:
-  version: "0.7.2"
+  version: "0.8.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -83,7 +83,7 @@ When the user asks later why a field holds a value (who wrote it, when, from wha
 ## 6. Recurring: an enrichment agent
 
 1. `list_agents`: an enrichment agent may already exist on these records. Change it rather than create a second one (`get_agent`, then `update_agent` with its `etag`).
-2. `list_agent_catalog`, mission `enrichment`: the skills for contacts and for companies, their prices, the schedules. Propose the skills that match the empty fields, a target by segment id or filters (records with the field empty), a schedule, a `maxRecords` per run, and under `skillSettings` each skill's `overwrite: false` (fill empty fields only). Leave the mobile skill out unless the user asked for phones on qualified records.
+2. `list_agent_catalog`, mission `enrichment`: the skills for contacts and for companies, their prices, the schedules. Propose the skills that match the empty fields, a target by segment id or filters (records with the field empty), a schedule, and a `maxRecords` per run. Whether a filled field is kept or replaced is not an agent setting: read the workspace's write rules with `get_crm_write_rules` (`fill` by default, so only empty fields are written), and never send `overwrite` in `skillSettings`. Leave the mobile skill out unless the user asked for phones on qualified records.
 3. `create_agent` (inactive), then `estimate_agent_run`: the first run is held to 10 records until one has finished (`firstRunLimit: true`). Show the estimate, wait, `launch_agent_run`, then show what it wrote with `list_agent_run_actions`.
 4. Turn on its automatic runs only after that, on an explicit go-ahead: `estimate_agent_run` with `purpose: "activate"`, then `set_agent_active`.
 
@@ -92,7 +92,7 @@ When the user asks later why a field holds a value (who wrote it, when, from wha
 - A field can look empty in a search and be filled by the time you write: the dry run shows it, always read it.
 - A job title read from LinkedIn is the person's own wording. If the CRM title is filled, leave it, even if LinkedIn says something else, unless the user asks.
 - A company without a LinkedIn page gets nothing from the page scrape: try the domain or the legal data instead, and say so.
-- An enrichment agent with `overwrite: true` replaces the values it finds: never set it without the user asking for it by name.
+- A field whose write rule is `replace` is overwritten by every agent, and searched and billed at every pass: never call `set_crm_write_rules` without the user asking for it by name, and say it applies to all their agents.
 - On HubSpot, writing a LinkedIn URL can start the realtime enrichment agent, which then looks for the email and spends credits.
 
 ## Tools and scopes
@@ -103,6 +103,7 @@ When the user asks later why a field holds a value (who wrote it, when, from wha
 | `get_audit_problem` | Read |
 | `search_crm_records` | Read |
 | `get_crm_fields` | Read |
+| `get_crm_write_rules` | Read |
 | `find_enriched_contact` | Read |
 | `get_run` | Read |
 | `get_enrichment_result` | Read |
@@ -125,6 +126,7 @@ When the user asks later why a field holds a value (who wrote it, when, from wha
 | `enrich_legal` | Enrichment |
 | `create_agent` | Agents |
 | `update_agent` | Agents |
+| `set_crm_write_rules` | Agents |
 | `estimate_agent_run` | Agents |
 | `launch_agent_run` | Agents |
 | `set_agent_active` | Agents |
