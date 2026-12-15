@@ -2,6 +2,16 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.8.2
+
+- `jipup-flows`: a contact's main company without a name in the CRM (HubSpot creates one per email domain, nameless when it cannot name it) is no longer left out: `c.company` keeps its `id` and `domain`, its `name` empty, so the steps that need the company's domain have it and a write `on: c.company.id` is allowed. `get_crm_record` shows it the same way (`company.name` empty). The CRM agents are unchanged.
+- `jipup-flows`: `validate_flow` and `deploy_flow` warn about a step that needs a value of `c` and has no guard: `j.qualifyPerson` without `c.jobTitle`, `j.qualifyCompany` without the company's name or domain, `j.enrichContact` without the names and something to search on, and the other enrichments of the record. A record without that value stops the run on the step (`missing_input`): on `contact.created`, many records arrive incomplete. The warning goes away with an `if` that cites one of the fields the step needs (also an earlier `if (!c.jobTitle) return;`), an earlier step that fills one (`j.scrapeLinkedinProfile` before `j.qualifyPerson`), a filter of `select` in a batch, or `onError: "continue"`. A warning, never a refusal: a flow already deployed validates and deploys as before. The skill writes the guard before validating.
+
+## 0.8.1
+
+- `jipup-flows`: the contact's company follows what the flow learns, in memory (nothing is written to the CRM without `j.updateRecord`). `j.enrichContact` fills an empty `c.company.domain` with the domain of the work email it finds (never a personal address such as gmail.com, never for another person than `c`'s). `j.scrapeLinkedinProfile` fills an empty `c.company.linkedinUrl` and `c.company.domain` from the current employer. `j.qualifyCompany` sends the company's LinkedIn page, which `completeMissingFacts` reads instead of looking one up by name. `c.company.name` is never filled (read `c.companyName`). A new contact known by its LinkedIn URL alone no longer ends with its company "unknown". With a group or a takeover, the email's domain may be the parent company's: the email is kept, a domain other than the company's is no proof of error.
+- `jipup-flows`: `c.companyName` is the contact's company: its text property, else the name of its main company (it was the text property only, often empty on HubSpot, so a message written with `{{c.companyName}}` could end without a name). To know whether the record's own property is filled before writing it, read `c.crm.company`.
+
 ## 0.8.0
 
 - `jipup-flows`: an email `j.enrichContact` finds is taken as valid. The skill no longer adds `j.verifyEmail` after it, nor proposes it (only on the user's request, 1 credit an email), and the prospecting recipe goes from the emails found to `j.createRecord`. `j.enrichContact` returns `emailCertainty`, what the data provider said of the email: `verified`, `probable` or `unknown`, and `""` without an email. It is information, free, not a check by Jipup. Each element of a `forEach` comes back with it.

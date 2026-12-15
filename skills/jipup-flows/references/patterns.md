@@ -234,6 +234,8 @@ export default defineFlow({
   maxCreatesPerDay: 20,
   run(c, j) {
     if (!c.ownerEmail) return;
+    // Find People searches from the company's LinkedIn page, domain or website: without any, nothing to search on.
+    if (!c.company.linkedinUrl && !c.company.domain && !c.company.website) return;
     const people = j.findPeople("decision makers", c, { personas: [{ name: "Leadership", titles: ["CEO", "Founder", "Directeur général", "Directrice générale"], maxContacts: 2 }] });
     if (count(people.results) == 0) return;
     const emails = j.enrichContact("their emails", c, { forEach: "people.results", type: "email", firstName: "{{item.firstName}}", lastName: "{{item.lastName}}", linkedinProfileUrl: "{{item.linkedinUrl}}", domain: "{{c.company.domain}}" });
@@ -331,6 +333,53 @@ How it works:
 - Flow B may also judge, enrich or send a Slack message on the due records: same rules as any flow, its credit cap included.
 
 **What the user approves:** both flows, each with its plan, dry run, deployment and activation (after the approval in Jipup, where the workspace requires one); say that flow B runs by itself every day once active, and what it writes. The dry run of flow B shows the records it would act on today among its first 10.
+
+## 7. A buying signal: note, task and Slack to the owner
+
+**When:** "when one of our target companies raises, tell the account owner", "alerte-moi quand une société lève des fonds", "créer une tâche au propriétaire quand un compte suivi recrute". Jipup buying signals (docs.jipup.com/buying-signals) deliver each lead as a `buying_signal.detected` event on the **company** record: a flow on companies.
+
+**Read first, for free:** whether the workspace has an active subscription (`list_signal_subscriptions`): without one the flow never starts, and `validate_flow` warns about it. If the tools `list_signal_types` and the others are missing, the key cannot see them: check it with `get_api_key`. The kinds and their price per lead (`list_signal_types`). Whether Slack is connected (`get_workspace_overview`), and the owners (`list_crm_owners`).
+
+```ts
+import { defineFlow, onEvent } from "@jipup/flows";
+
+export default defineFlow({
+  name: "Funding round: note, task and Slack to the owner",
+  trigger: onEvent("buying_signal.detected", { where: "ev.data.kind == 'fundraising'" }),
+  creditsPerRunMax: 0,
+  run(c, j, ev) {
+    j.addNote("log the round", c, {
+      text: "Funding round ({{coalesce(ev.data.details.stage, 'round')}}) announced on {{ev.data.occurredOn}}: {{coalesce(ev.data.details.summary, '')}} Source: {{coalesce(ev.data.sourceUrl, '-')}}",
+      reason: "Buying signal: fundraising",
+    });
+    if (!c.ownerEmail) {
+      j.slack("warn the team", { text: "{{c.company.name}} just raised, and has no owner in the CRM. {{coalesce(ev.data.sourceUrl, '')}}", onError: "continue" });
+      return;
+    }
+    j.createTask("reach out", c, {
+      subject: "{{c.company.name}} just raised: reach out",
+      body: "Decision maker named by the signal: {{coalesce(ev.data.contact.firstName, '')}} {{coalesce(ev.data.contact.lastName, '')}}, {{coalesce(ev.data.contact.jobTitle, '-')}}.",
+      dueAt: "{{inDays(2)}}",
+      reason: "Buying signal: fundraising",
+    });
+    j.slack("warn the owner", {
+      to: "{{c.ownerEmail}}",
+      text: "{{c.company.name}} just raised ({{coalesce(ev.data.details.stage, 'round')}}). A task is waiting for you in the CRM.",
+      onError: "continue",
+    });
+  },
+});
+```
+
+How it works:
+
+- **Only leads on a record start it.** A lead is billed and delivered whether the CRM holds its company or not, but only a lead on a company record starts a flow. On a `fundraising` subscription, a company the CRM does not know reaches the webhooks and `list_signal_leads` only, unless the subscription was created with `createRecords: true` (HubSpot, a key with the CRM write scope): Jipup then creates the company, and the person the signal names attached to it, after searching for both; a company found by its name only is neither reused nor created. An `account_watch` watches the companies of a segment, already in the CRM: every lead starts the flow.
+- **The signal is `ev`.** `ev.data.kind` (`fundraising`, `acquisition`, `hiring`, `job_offer`, `new_decision_maker`, `public_tender`, `company_news`), `ev.data.details` (the round, the amount, the investors, the job...), `ev.data.contact` (the decision maker, or `null`), `ev.data.sourceUrl`. A fact the signal does not give is `null`: wrap it in `coalesce` in a text. Filter the kinds in the trigger's `where`, never with an `if` after a paid step.
+- **The company's name is `{{c.company.name}}`** on a flow of companies, and its owner `c.ownerEmail`. Without an owner, the task would go to nobody: the recipe warns the default Slack channel instead.
+- **Free.** The note, the task and the Slack message cost nothing (`creditsPerRunMax: 0`); the leads are billed by the subscription, once each, whether a flow runs or not.
+- To find the right people at a company that raised with no decision maker named, add `j.findPeople` (recipe 1) under a daily cap.
+
+**What the user approves:** the flow, as any flow, and separately the subscription: its kind, its filters, its daily cap of leads and what it may cost a day (`create_signal_subscription` gives the estimate), and `createRecords` when they want flows on every lead. An owner or an admin activates the subscription (`activate_signal_subscription`), never without their go-ahead on the cost. The dry run: `test_flow` on 1 to 3 companies (no paid step); the event's fields are empty there, so check the texts once a real lead arrives (`list_signal_leads`, then `trace_crm_record` on its company).
 
 ## Where the examples live
 

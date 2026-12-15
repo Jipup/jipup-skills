@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.8.0"
+  version: "0.8.2"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -28,6 +28,7 @@ These requests come back often; each has its recipe in [references/patterns.md](
 3. **Wait**: `j.wait` pauses the record 1 hour to 90 days, `unless` ends it early ("follow up in 3 days if no owner came"). Past 90 days, or for a date the CRM should show, a date on the record and a batch flow every day.
 4. **Ask a person first**: `j.approve` asks the owner (or a channel) on Slack and in Jipup, and the flow follows the answer ("ask the rep before creating the contacts").
 5. **Remember**: the flow's memory (`j.remember`, `j.recall`) keeps what it did between runs, outside the CRM ("one alert a month per account", "count how often this company came back").
+6. **A buying signal**: a company that raises, hires or changes leaders (`onEvent("buying_signal.detected")`, a flow on companies): a note, a task and a Slack message to its owner. It needs an active signal subscription (`list_signal_subscriptions`).
 
 ## 0b. A plan prepared in Jipup
 
@@ -74,6 +75,7 @@ Write `flows/<name>.flow.ts` in the user's project (or where they say). The shap
 - every step has a unique name, in the user's language: it is what the trace and the flow's page in Jipup show;
 - texts the flow writes into the CRM or sends on Slack are in the user's language, plain, without long dashes, en dashes or emoji, and never name a data provider;
 - an enrichment fills `c` in memory only: what the user wants kept in the CRM is written by `j.updateRecord`;
+- complete before judging the company: `j.scrapeLinkedinProfile` gives an empty `c.company.linkedinUrl` and `c.company.domain` those of the current employer, `j.enrichContact` gives an empty `c.company.domain` the work email's domain, and `j.qualifyCompany` reads them. `c.company.name` stays the CRM's: the name read on LinkedIn is `c.companyName`;
 - an email `j.enrichContact` finds is taken as valid: never add `j.verifyEmail` after it on your own, nor propose it. `emailCertainty` (`verified`, `probable`, `unknown`, `""` without an email) says what the data provider said of it, for free; `j.verifyEmail` after an enrichment only when the user asks for a check (1 credit an email);
 - before writing a dropdown property, read its options with `list_crm_properties` (`search` on its name): it takes only their internal values. A value an enrichment returns is rarely one of them (LinkedIn's industry « Software Development » is not HubSpot's `COMPUTER_SOFTWARE`), and HubSpot refuses it at the run, which a dry run does not catch: pick the option with `if`, or write the raw value to a text property;
 - a word looked for in a text (a `j.score` rule, an `if`, an exclusion) is a whole word: `contains` alone finds `intern` in « International » (see « A word in a text is a whole word » in the reference);
@@ -91,6 +93,7 @@ Call `validate_flow` with the whole file on every draft. It is free and runs not
 
 - `valid: false`: fix each refusal at its line, with what it says to write instead, and call again. Never work around a refusal with another construction that hides the same thing.
 - What it checks before any run: the shape of `j.search`'s `filters` and `filterGroups`, and the CRM properties and values of `j.search`, `j.updateRecord` and `j.createRecord` written as they are (an unknown or read-only property, a dropdown option that does not exist, a value of the wrong type). A name or a value built with `{{ }}` is checked only when the flow runs: `test_flow` is still the test of those.
+- `warnings` may name a step that needs a value of `c` with no guard (`"qualify the persona" (j.qualifyPerson) needs c.jobTitle`): a record without it would stop the run on that step. Fix it before deploying, whatever the trigger: an `if` on the field around the step (or `if (!c.jobTitle) return;` before it, after writing a verdict that says why), a step before it that fills the field, or `onError: "continue"` when the flow must go on without that step's output. Choose with the user's intent: a new contact known by its email alone is common on `contact.created`. Never leave the warning to make the flow fail on purpose without saying so in the plan.
 - `warnings` may say that a `deal.updated` trigger on the stage has no `deal.created` next to it: a deal created directly at that stage would not start the flow. Add the `deal.created` trigger unless the user only wants the deals that move.
 - `valid: true`: read the `manifest` and say it in plain words: triggers, bricks and their scopes, what it writes, deletes and sends, outgoing calls and their secrets, the credit cap; and when present, `creates` (the steps that create, the objects, `perDay`), `otherRecords` (steps that write on other records), `searches`, and `forEach` (the steps repeated, 40 elements at most, 12 for `j.qualifyPerson`). `pendingBricks` lists blocks Jipup cannot run yet: the flow validates but will not run; say so.
 
@@ -202,5 +205,10 @@ A creation (`j.createRecord`) is approved like a deletion: it goes into a flow o
 | `list_agent_reviews` | Read |
 | `resolve_review` | Agents |
 | `clear_flow_memory` | Agents |
+| `list_signal_types` | Agents |
+| `list_signal_subscriptions` | Agents |
+| `create_signal_subscription` | Agents |
+| `activate_signal_subscription` | Agents |
+| `list_signal_leads` | Agents |
 | `create_crm_property` | CRM write |
 | `search_crm_records` | Read |
