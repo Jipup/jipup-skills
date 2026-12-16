@@ -6,24 +6,10 @@ The recipes the users of flows ask for most, each written as a flow you can adap
 
 **When:** "for each target account, find the decision makers and add the missing ones to HubSpot", "prospecte ces sociétés", "trouve les décideurs et crée-les dans le CRM". A flow on companies: its record `c` is the company. **It needs a `company.*` trigger**: with `onManual()` alone, a flow runs on contacts. When the user wants to launch it by hand only, keep `onManual()` and add `company.updated` with a `where` on the Target Account checkbox (below), and say so in the plan: it is the way to pick companies, in Jipup or by ticking.
 
-**Read first, for free:** the company property that starts it, a **standard** one (`hs_is_target_account`, Target Account, is the usual checkbox): `company.updated` and `contact.updated` carry the changes of standard properties (the list is on the event's page, docs.jipup.com/events/company-updated) and of the custom properties an active flow names in its `where`; the personas the user wants (titles in French and English, masculine and feminine: titles are matched word by word and never translated), the owner who gets the message (`list_crm_owners`), and whether a property should keep the provider's certainty about the email (`emailCertainty`, optional).
+**Read first, for free:** the company property that starts it, a **standard** one (`hs_is_target_account`, Target Account, is the usual checkbox): `company.updated` and `contact.updated` carry the changes of standard properties (the list is on the event's page, docs.jipup.com/events/company-updated) and of the custom properties an active flow names in its `where`; the personas of the company context (`get_company_context`: their keys and titles, in French and English, masculine and feminine, since titles are matched word by word and never translated; add the missing ones to the context with the user, `update_company_context`), the owner who gets the message (`list_crm_owners`), and whether a property should keep the provider's certainty about the email (`emailCertainty`, optional).
 
 ```ts
 import { defineFlow, onCrmEvent, onManual, count } from "@jipup/flows";
-
-const PERSONAS = [
-  { name: "Leadership", titles: ["CEO", "Founder", "Co-founder", "Directeur général", "Directrice générale"], maxContacts: 2 },
-  { name: "Sales", titles: ["Head of Sales", "VP Sales", "Directeur commercial", "Directrice commerciale"], maxContacts: 1 },
-];
-
-// Who is worth an email: the levels and departments are codes of get_qualification_taxonomy.
-// Each persona writes its five keys, an unused list empty: validate_flow refuses a persona without one.
-const TARGET = {
-  personas: [
-    { name: "Leadership", departments: [], levels: ["direction_generale"], titles: ["CEO", "Founder", "Directeur général"], exclusions: ["Assistant", "Intern"] },
-    { name: "Sales leaders", departments: ["commerce_ventes"], levels: ["directeurs", "responsables"], titles: [], exclusions: ["Assistant", "Intern"] },
-  ],
-};
 
 export default defineFlow({
   name: "Account prospecting",
@@ -39,13 +25,17 @@ export default defineFlow({
       const page = j.findLinkedinCompany("company page", c, { onError: "continue" });
       if (page.found) j.updateRecord("write the page", c, { values: { linkedin_company_page: "{{page.url}}" } });
     }
+    // The titles of two personas of the company context, read when the record runs.
     const people = j.findPeople("decision makers", c, {
-      personas: PERSONAS,
+      personas: [
+        { name: "Leadership", titles: j.context.persona("leadership").titles, maxContacts: 2 },
+        { name: "Sales", titles: j.context.persona("sales-leaders").titles, maxContacts: 1 },
+      ],
       companyLinkedinUrl: "{{coalesce(c.company.linkedinUrl, c.crm.linkedin_company_page)}}",
     });
     if (count(people.results) == 0) return;
     // Judge each person before paying for an email: only the qualified ones go on.
-    const fits = j.qualifyPerson("the right people", c, { forEach: "people.results", jobTitle: "{{item.jobTitle}}", criteria: TARGET });
+    const fits = j.qualifyPerson("the right people", c, { forEach: "people.results", jobTitle: "{{item.jobTitle}}", fromContext: { personas: ["leadership", "sales-leaders"] } });
     const emails = j.enrichContact("their emails", c, {
       forEach: "fits",
       where: "item.qualified",
@@ -73,9 +63,10 @@ export default defineFlow({
 
 How it works:
 
+- **The personas are the context's.** `j.context.persona("leadership").titles` gives `j.findPeople` the titles written on the Context page, and `fromContext` judges against the same cards: the user changes a title once in Jipup and every flow follows. `validate_flow` refuses a key the context does not hold (`unknown_context_key`, with its line); take the keys from `get_company_context`.
 - **The chain goes through one list.** `j.findPeople` gives people without email; `j.qualifyPerson` with `forEach` gives each of them back with its verdict (`qualified`, `persona`, `reason`); `j.enrichContact` with `forEach` and `where: "item.qualified"` gives the qualified ones back with `email` and `emailCertainty` (the others come back as they were, not billed); `j.createRecord` with `forEach` makes them.
 - **The email found is taken as valid.** No `j.verifyEmail` after `j.enrichContact`: Jipup keeps what its data provider gives out. `emailCertainty` says what the provider said of it (`verified`, `probable`, `unknown`), free, and can be written to a property the user creates. A check of its own (`j.verifyEmail`, 1 credit an email) only when the user asks for one. Each step reads the list of the step before, never `c` (a `forEach` on an enrichment without `item` in its settings is refused).
-- **Judge before paying.** `j.findPeople` matches titles word by word: it brings back assistants and namesakes. `j.qualifyPerson` with `forEach` reads each title as a whole against `TARGET`, for the price of a judgement, and the paid steps after it keep `where: "item.qualified"`. It goes through 12 people at most (each judgement takes about 10 seconds, in the record's 5 minutes), so the `maxContacts` of `j.findPeople` must add up to 12 at most (3 per persona by default, so 4 personas pass as they are): past that, `validate_flow` refuses the step.
+- **Judge before paying.** `j.findPeople` matches titles word by word: it brings back assistants and namesakes. `j.qualifyPerson` with `forEach` reads each title as a whole against the same personas of the context (their levels, departments and exclusions too), for the price of a judgement, and the paid steps after it keep `where: "item.qualified"`. It goes through 12 people at most (each judgement takes about 10 seconds, in the record's 5 minutes), so the `maxContacts` of `j.findPeople` must add up to 12 at most (3 per persona by default, so 4 personas pass as they are): past that, `validate_flow` refuses the step.
 - **Everything known goes in the CRM.** `fromPerson: "{{item}}"` writes the person as the chain left it: first and last name, email, job title, LinkedIn URL and mobile (to the properties the workspace chose), city, country, company name. `values` adds what the person does not carry (`values: { email_certainty: "{{item.emailCertainty}}" }` for a property the user created) and wins for the same property. A contact created with its email and name only escapes the next checks: a search on `jobtitle` misses it, a job change cannot be checked without its LinkedIn URL. On ActiveCampaign, the job title, company, city and country are not written (`unmapped` lists them).
 - **A contact already there is completed, never overwritten.** `onFound: "fill"` writes the values into the empty properties of a record found (`filled` lists them), never over what a person typed. Leave it out to touch nothing on a record found; to replace a value, `j.updateRecord` with `on:` the record found.
 - **Never a duplicate.** `j.createRecord` looks for the record first (email, LinkedIn URL, then first and last name at the company): one already there comes back `found: true` with its id, is not created, and does not count in the cap. `j.search` is not needed for that.
@@ -380,6 +371,86 @@ How it works:
 - To find the right people at a company that raised with no decision maker named, add `j.findPeople` (recipe 1) under a daily cap.
 
 **What the user approves:** the flow, as any flow, and separately the subscription: its kind, its filters, its daily cap of leads and what it may cost a day (`create_signal_subscription` gives the estimate), and `createRecords` when they want flows on every lead. An owner or an admin activates the subscription (`activate_signal_subscription`), never without their go-ahead on the cost. The dry run: `test_flow` on 1 to 3 companies (no paid step); the event's fields are empty there, so check the texts once a real lead arrives (`list_signal_leads`, then `trace_crm_record` on its company).
+
+## 8. A new contact: complete, qualify, write a verdict in every case
+
+**When:** "every new contact, enrich it, qualify it and tell me about the good ones", "à chaque contact créé, complète-le et qualifie-le", "score inbound leads against our ICP". The flow runs on `contact.created`, where many records arrive incomplete: a name and an email, a LinkedIn URL alone, a job title without a company. Write it so that every record ends with a verdict, never on a failed step.
+
+**Read first, for free:** the company context (`get_company_context`): its personas, its segments of priority A and B, its exclusions and competitors. Without personas or segments, fill it with the user first (`update_company_context`, a dry run, then their go-ahead): the flow judges against it; whether `jipup_fit` and `jipup_fit_reason` exist (`list_crm_properties`); whether Slack is connected (`get_workspace_overview`).
+
+```ts
+import { defineFlow, onCrmEvent } from "@jipup/flows";
+
+export default defineFlow({
+  name: "New contact: complete, qualify, write the verdict",
+  description: "For each new contact: completes what is missing, judges the persona then the company, writes a verdict in every case, and warns the team about a qualified one.",
+  trigger: onCrmEvent("contact.created"),
+  creditsPerRunMax: 20,
+  run(c, j) {
+    // 1. Complete, each step under the guard of what it needs.
+    if (!c.linkedinUrl && c.firstName && c.lastName && (c.companyName || c.company.domain)) {
+      j.findLinkedinProfile("find the LinkedIn profile", c, { onError: "continue" });
+    }
+    if (!c.jobTitle && !c.linkedinUrl && c.email) {
+      j.reverseEmail("who is behind the email", c, { onError: "continue" });
+    }
+    if (c.linkedinUrl && (!c.jobTitle || !c.company.linkedinUrl)) {
+      j.scrapeLinkedinProfile("read the profile", c, { onError: "continue" });
+    }
+    if (!c.email && c.firstName && c.lastName && (c.companyName || c.company.domain || c.linkedinUrl)) {
+      j.enrichContact("find the email", c, { type: "email", onError: "continue" });
+      if (c.email) j.updateRecord("write the email found", c, { values: { email: "{{c.email}}" } });
+    }
+    if (c.jobTitle && !c.crm.jobtitle) {
+      j.updateRecord("write the job title found", c, { values: { jobtitle: "{{c.jobTitle}}" } });
+    }
+
+    // 2. Judge, the cheapest first, and write a verdict in every case.
+    if (!c.jobTitle) {
+      j.updateRecord("verdict: no job title", c, { values: { jipup_fit: "unknown", jipup_fit_reason: "No job title found, in the CRM or on LinkedIn: check by hand." } });
+      return;
+    }
+    // The personas and segments of the company context: no criteria in the flow.
+    const person = j.qualifyPerson("qualify the persona", c);
+    if (person.fit != "qualified") {
+      j.updateRecord("verdict: persona", c, { values: { jipup_fit: "{{person.fit}}", jipup_fit_reason: "Persona: {{person.reason}}" } });
+      return;
+    }
+    if (!c.companyName && !c.company.domain) {
+      j.updateRecord("verdict: no company", c, { values: { jipup_fit: "unknown", jipup_fit_reason: "Persona qualified, company unknown: check by hand." } });
+      return;
+    }
+    // A company known by its name alone completes poorly: find its page first.
+    if (!c.company.domain && !c.company.linkedinUrl) {
+      j.findLinkedinCompany("find the company page", c, { onError: "continue" });
+    }
+    const company = j.qualifyCompany("qualify the company", c, { completeMissingFacts: true });
+    if (company.fit == "qualified") {
+      j.updateRecord("verdict: qualified", c, { values: { jipup_fit: "qualified", jipup_fit_reason: "{{person.reason}} / {{company.reason}}" } });
+      j.slack("warn the team", { text: "Qualified lead: {{c.firstName}} {{c.lastName}}, {{c.jobTitle}} at {{c.companyName}}.", onError: "continue" });
+    } else if (company.fit == "not_qualified") {
+      j.updateRecord("verdict: company out of target", c, { values: { jipup_fit: "not_qualified", jipup_fit_reason: "Company: {{company.reason}}" } });
+    } else if (company.completion == "page_not_found") {
+      j.updateRecord("verdict: company page not found", c, { values: { jipup_fit: "unknown", jipup_fit_reason: "Persona qualified, no LinkedIn page found for {{c.companyName}}: check the company by hand." } });
+    } else {
+      j.updateRecord("verdict: company to check", c, { values: { jipup_fit: "unknown", jipup_fit_reason: "Persona qualified. Company: {{company.reason}}" } });
+    }
+  },
+});
+```
+
+How it works:
+
+- **Every paid step has its guard.** Each one sits under an `if` on what it needs, with `onError: "continue"` on the completions: a record without a LinkedIn URL skips the profile, a record without a job title gets its verdict and stops. `validate_flow` warns about a step left without a guard; never ship a flow that stops on the first incomplete contact.
+- **Complete before judging the company.** `j.scrapeLinkedinProfile` and `j.enrichContact` give `c.company` the current employer's page and domain when they are empty, and `j.qualifyCompany` reads them. A company known by its name alone completes poorly: `j.findLinkedinCompany` (or `j.findCompanyDomain`) finds its page first.
+- **Read why a company stays `unknown`.** With `completeMissingFacts`, `company.completion` says what the completion did: `completed`, `page_not_found`, `page_unreadable`, `nothing_new` (the page lacks the missing facts) or `rejudge_failed`; `""` when none was tried. Branch on it to write a reason the user can act on, as the recipe does for `page_not_found`.
+- **A verdict in every case.** Qualified, out of target, or to check by hand: each branch writes `jipup_fit` and a reason the sales team can read, so the CRM never keeps a contact with no trace of the flow. Write a value found (email, job title) only where the CRM had none (`c.crm.jobtitle`).
+- **The criteria are the context's.** Without `criteria`, `j.qualifyPerson` judges against every persona of the company context and `j.qualifyCompany` against its segments of priority A and B, its excluded domains and companies ruled out; `fromContext: { personas: ["<key>"] }` keeps some. The user changes the ICP once in Jipup, and every flow and agent follows. Each verdict says the version read (`person.criteriaSource.context.version`), kept in the trace. `validate_flow` refuses a judgement without option on a context that has no persona, or no segment of priority A or B (`missing_criteria`).
+- **The cheapest judge first.** The persona (`j.qualifyPerson`, 1 credit) before the company (1 credit, 3 when completed): a contact out of persona never pays for its company.
+
+**ICP criteria that hold** (in the context's segments, or in `criteria`). Write criteria a page can confirm: headcount (`sizeMin`, `sizeMax`), `countries`, `industries`. A subjective criterion in `notes` ("uses emailing", "a mature marketing team") can only be judged by reading the company's website: when the site does not answer, the verdict falls to `unknown`, often for most records. Put competitors and the user's own customers' rivals in `exclusions`: without them, a competitor that fits the size, the country and the industry comes out qualified (an emailing tool came out qualified for a flow that prospects for an emailing tool). Ask the user for their competitors when they give an ICP.
+
+**What the user approves:** the plan (each completion and what it may cost, the persona and the ICP, the verdict written in each case, who is warned), then the dry run: `test_flow` on records of each kind (a contact with a LinkedIn URL only, one with an email only, one with a company) **and** on at least one record that reaches the main branch, the one that writes `qualified` and warns the team. When none of the user's records qualifies, force it with `overrides` (`{ "qualify the persona": { "fit": "qualified", "qualified": true } }`, and the same for the company) and say which outputs were forced. Switch the flow on only after that branch has run once.
 
 ## Where the examples live
 

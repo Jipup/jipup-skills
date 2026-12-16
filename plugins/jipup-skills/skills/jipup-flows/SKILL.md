@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.8.2"
+  version: "0.8.3"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -29,6 +29,7 @@ These requests come back often; each has its recipe in [references/patterns.md](
 4. **Ask a person first**: `j.approve` asks the owner (or a channel) on Slack and in Jipup, and the flow follows the answer ("ask the rep before creating the contacts").
 5. **Remember**: the flow's memory (`j.remember`, `j.recall`) keeps what it did between runs, outside the CRM ("one alert a month per account", "count how often this company came back").
 6. **A buying signal**: a company that raises, hires or changes leaders (`onEvent("buying_signal.detected")`, a flow on companies): a note, a task and a Slack message to its owner. It needs an active signal subscription (`list_signal_subscriptions`).
+7. **A new contact, completed and qualified**: on `contact.created`, complete what is missing, judge the persona then the company, write a verdict in every case (qualified, out of target, to check by hand) and warn about the qualified ones. Each paid step under the guard of what it needs.
 
 ## 0b. A plan prepared in Jipup
 
@@ -52,7 +53,7 @@ Before writing a line, read what the flow will name, so that nothing in it is gu
 | The flow needs | Read it with |
 |---|---|
 | Owners (rules, round robins, tasks, Slack) | `list_crm_owners`: ids and emails; `get_owner_rotation` for an existing rotation |
-| Saved personas and ICP segments, for `fromAgentId` | `list_agents` (mission job change) |
+| The personas and ICP segments (their keys, titles, priorities, exclusions) | `get_company_context`, free: the company context written once in Jipup. Empty, fill it with the user first (`update_company_context`, a dry run) |
 | A segment for `select` or a schedule | `list_crm_segments` |
 | The CRM properties it reads or writes | `list_crm_properties`, `get_crm_fields` |
 | A secret for `j.http` | `list_flow_secrets`: names and linked domains, never a value |
@@ -75,7 +76,7 @@ Write `flows/<name>.flow.ts` in the user's project (or where they say). The shap
 - every step has a unique name, in the user's language: it is what the trace and the flow's page in Jipup show;
 - texts the flow writes into the CRM or sends on Slack are in the user's language, plain, without long dashes, en dashes or emoji, and never name a data provider;
 - an enrichment fills `c` in memory only: what the user wants kept in the CRM is written by `j.updateRecord`;
-- complete before judging the company: `j.scrapeLinkedinProfile` gives an empty `c.company.linkedinUrl` and `c.company.domain` those of the current employer, `j.enrichContact` gives an empty `c.company.domain` the work email's domain, and `j.qualifyCompany` reads them. `c.company.name` stays the CRM's: the name read on LinkedIn is `c.companyName`;
+- complete before judging the company: `j.scrapeLinkedinProfile` gives an empty `c.company.linkedinUrl` and `c.company.domain` those of the current employer, `j.enrichContact` gives an empty `c.company.domain` the work email's domain, and `j.qualifyCompany` reads them. A company known by its name alone completes poorly: `j.findLinkedinCompany` or `j.findCompanyDomain` first. With `completeMissingFacts`, its `completion` says why a company stays `unknown` (`page_not_found`, `page_unreadable`, `nothing_new`, `rejudge_failed`; `""` when none was tried): branch on it for a reason the user can act on. `c.company.name` stays the CRM's; `c.companyName` is the contact's company (its text property, else the name of its main company), so `{{c.companyName}}` in a message is never empty when a company is attached;
 - an email `j.enrichContact` finds is taken as valid: never add `j.verifyEmail` after it on your own, nor propose it. `emailCertainty` (`verified`, `probable`, `unknown`, `""` without an email) says what the data provider said of it, for free; `j.verifyEmail` after an enrichment only when the user asks for a check (1 credit an email);
 - before writing a dropdown property, read its options with `list_crm_properties` (`search` on its name): it takes only their internal values. A value an enrichment returns is rarely one of them (LinkedIn's industry « Software Development » is not HubSpot's `COMPUTER_SOFTWARE`), and HubSpot refuses it at the run, which a dry run does not catch: pick the option with `if`, or write the raw value to a text property;
 - a word looked for in a text (a `j.score` rule, an `if`, an exclusion) is a whole word: `contains` alone finds `intern` in « International » (see « A word in a text is a whole word » in the reference);
@@ -84,6 +85,9 @@ Write `flows/<name>.flow.ts` in the user's project (or where they say). The shap
 - `j.createRecord` of a person found by `j.findPeople` takes `fromPerson: "{{item}}"`: Jipup writes everything known (name, email, job title, LinkedIn URL and mobile where the workspace maps them, city, country, company), `values` only for what it lacks or should replace; a contact created with its email and name only escapes the next checks. `onFound: "fill"` also completes a record found, in its empty properties only, never over a value: say it in the plan, the approval screen shows it;
 - "when a deal is won" (or reaches a stage) is two triggers: `deal.updated` for the move and `deal.created` for a deal created at that stage. `for: "contacts"` runs on the contacts of **the deal** (20 at most, the most recently created), not of its company, and a deal without contacts starts nothing: say both in the plan. When the user means the contacts of the account ("each contact of the customer"), write `for: "companyContacts"`: the contacts of the deal's company, deal or not, 20 at most, the most recently created;
 - an event trigger usually starts the flow one to two minutes after the change in HubSpot.
+- judge against the company context: `j.qualifyPerson("persona", c)` without settings reads every persona of it, `j.qualifyCompany("company", c)` its segments of priority A and B; `fromContext: { personas: ["<key>"] }` (or `segments`) keeps some, by the keys of `get_company_context`. Never copy the context into `criteria`: the user changes it once in Jipup and the flow follows. A card's fields are read where they are used with `j.context.persona("<key>")` or `j.context.segment("<key>")`, for example `titles: j.context.persona("revops").titles` in `j.findPeople`, or `"{{j.context.persona('revops').name}}"` in a text (never bound with `const`, never in a trigger). `validate_flow` refuses a key the context does not hold (`unknown_context_key`, with its line) and a judgement without settings on a context that gives it nothing (`missing_criteria`);
+- ICP criteria the judge can check: headcount, countries, industries. A subjective `notes` ("uses emailing") is judged from the company's website and falls to `unknown` when the site does not answer. Put the user's competitors in `exclusions`: ask for them when the user gives an ICP;
+- a flow on `contact.created` writes a verdict in every case (qualified, out of target, to check by hand), so that no record is left without a trace of the flow (section 8 of [patterns.md](references/patterns.md));
 
 The package `@jipup/flows` gives the editor the types (`npm install --save-dev @jipup/flows` where it is published). Jipup does not need it: `validate_flow` is the reference.
 
@@ -110,7 +114,7 @@ Find People, the email lookups and the email checks (`j.verifyEmail`) are real i
 
 A dry run never pauses: `j.wait` says how long the record would have waited and goes on (`unless` evaluated once, on the record as it is); `j.approve` asks nobody, creates no card and follows the first choice. To try another branch, pass `answers` with the step's name: `{ "owner's approval": "Ignore" }` (or `"expired"`). Try each branch the user cares about, the one that creates or deletes included.
 
-A branch the records do not reach (nobody changed jobs, nobody qualifies) is tried with `overrides`: by step name, the output a read, a judge or an enrichment gives instead of calling its brick, `{ "job change": { "jobChange": "changed", "newCompany": "Globex", "newJobTitle": "CMO" } }`. Only `detectJobChange`, `qualifyPerson`, `qualifyCompany`, `enrichContact`, `verifyEmail`, `findPeople`, `runPrompt`, `getRecord`, `search`; what is left out is empty (`""`, `false`, `[]`); a `forEach` step takes one element's output, given to each element. That step is not called nor billed (`overridden: true`), the steps after it run on it, writes simulated. Never switch a flow on whose main branch has not run once: force it, and say to the user which outputs were forced. `j.recall` reads the real memory; `j.remember` writes nothing and says what it would have written.
+A branch the records do not reach (nobody changed jobs, nobody qualifies) is tried with `overrides`: by step name, the output a read, a judge or an enrichment gives instead of calling its brick, `{ "job change": { "jobChange": "changed", "newCompany": "Globex", "newJobTitle": "CMO" } }`. Only `detectJobChange`, `qualifyPerson`, `qualifyCompany`, `enrichContact`, `verifyEmail`, `findPeople`, `runPrompt`, `getRecord`, `search`; what is left out is empty (`""`, `false`, `[]`); a `forEach` step takes one element's output, given to each element. That step is not called nor billed (`overridden: true`), the steps after it run on it, writes simulated. Never switch a flow on whose main branch has not run once: the branch that writes and notifies, not only records that stop before it. Pick a record that reaches it, else force it, and say to the user which outputs were forced. `j.recall` reads the real memory; `j.remember` writes nothing and says what it would have written.
 
 A batch flow tried without `recordIds` nor `segmentId` takes the first 10 records of its `select` and runs its four parts on them, `then` included under `lot`. A round robin with `assign: false` gives each record the turn of its position in the batch: the dry run shows the owners the real run gives those records.
 
@@ -189,6 +193,7 @@ A creation (`j.createRecord`) is approved like a deletion: it goes into a flow o
 | `list_agent_runs` | Read |
 | `get_agent_run` | Read |
 | `trace_crm_record` | Read |
+| `get_company_context` | Read |
 | `get_flow_plan` | Agents |
 | `validate_flow` | Agents |
 | `test_flow` | Agents |
@@ -211,4 +216,5 @@ A creation (`j.createRecord`) is approved like a deletion: it goes into a flow o
 | `activate_signal_subscription` | Agents |
 | `list_signal_leads` | Agents |
 | `create_crm_property` | CRM write |
+| `update_company_context` | CRM write |
 | `search_crm_records` | Read |

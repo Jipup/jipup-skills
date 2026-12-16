@@ -39,5 +39,5 @@ Check `find_enriched_contact` first: it is free, and a person already enriched i
 ## Free
 
 - Every tool of the Read scope: reads of Jipup and of the CRM, runs, events, credits, agents, audit, `get_qualification_taxonomy`.
-- Every CRM write tool: `add_crm_note`, `assign_crm_owner`, `attach_crm_company`, `create_crm_property`, `create_crm_record`, `create_crm_task`, `delete_crm_record`, `notify_slack`, `set_crm_lifecycle_stage`, `start_run`, `update_crm_record`. A write can start the workspace's realtime agents, which spend credits as usual (`triggerAgents: false` starts none).
+- Every CRM write tool: `add_crm_note`, `assign_crm_owner`, `attach_crm_company`, `create_crm_property`, `create_crm_record`, `create_crm_task`, `delete_crm_record`, `notify_slack`, `set_crm_lifecycle_stage`, `start_run`, `update_company_context`, `update_crm_record`. A write can start the workspace's realtime agents, which spend credits as usual (`triggerAgents: false` starts none).
 - A CRM agent run is priced by `estimate_agent_run` before `launch_agent_run`: there is no fixed price per run.

@@ -3,7 +3,7 @@ name: jipup-qualify-and-route
 description: "Qualify contacts with Jipup against the user's personas and ICP segments, then act on the verdicts in the CRM: write a fit property (jipup_fit, jipup_fit_reason), give the qualified ones an owner without taking a lead from anyone, add a first-contact task, leave a note on the doubtful ones. Source: the contacts created in the CRM (contact.created events) or a segment the user names. Load it for: \"qualify my new contacts\", \"route my inbound leads\", \"score this list against our ICP\", \"which of these contacts fit our persona\", \"qualifie mes nouveaux contacts\", \"route les leads entrants\", \"qui correspond à notre ICP dans ce segment\", \"attribue les leads qualifiés\". For a whole segment or the existing stock in batches, load jipup-backfill as well."
 license: MIT
 metadata:
-  version: "0.8.2"
+  version: "0.8.3"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -32,11 +32,13 @@ The full rules: [discipline](../jipup/references/discipline.md). Prices: [prices
 
 ## 1. The criteria
 
-Ask for them, or reuse what the workspace has:
+Read the company context first, with `get_company_context` (free): the personas and ICP segments the workspace wrote once in Jipup, on the Context page. **When it has personas and segments, do not ask for them again**: show them back in plain words, ask which ones this task uses (all of them by default), and judge with no `criteria`. `qualify_person` without `criteria` nor `fromAgentId` reads every persona of the context, `qualify_company` its segments of priority A and B; `fromContext: { personas: ["<key>"] }` or `{ segments: ["<key>"] }` keeps only those the user picked (any priority). The answer's `criteriaSource.context.version` says which version was read: give it in the recap.
+
+When the context lacks personas or segments, offer to add them to it (`update_company_context`, a dry run first, then applied on the user's go-ahead) so that the next tasks, agents and flows read them; else ask for them for this task only:
 
 - **Persona** (for `qualify_person`): a name, `departments` and `levels` (codes from `get_qualification_taxonomy`, only those with `usableInPersona`), the `titles` that qualify at once, and `exclusions`. Up to 5 personas, optional `titleExclusions`.
 - **ICP segment** (for `qualify_company`): `name`, `industries`, `countries`, `exclusions`, `sizeMin`, `sizeMax` (`null` for no bound), `notes`. Every field is required. Up to 5 segments.
-- **Or** `fromAgentId`: the id of a job change agent of the workspace (`list_agents`, mission job change), whose saved personas and segments become the criteria. Never send `criteria` and `fromAgentId` together.
+- **Or** `fromAgentId`: the id of a job change agent of the workspace (`list_agents`, mission job change), whose saved personas and segments become the criteria. Send one of `criteria`, `fromAgentId` and `fromContext` at most: none reads the company context.
 
 Show the criteria back in plain words before the trial ("qualified = a sales leader, at a B2B software company in France of 50 to 1,000 people, not public sector"). They go unchanged into every call of the task, trial included.
 
@@ -151,6 +153,7 @@ This skill runs in a conversation. To run on every new contact without one, poin
 | `get_crm_record` | Read |
 | `list_crm_record_actions` | Read |
 | `get_run` | Read |
+| `get_company_context` | Read |
 | `report_issue` | Read |
 | `trace_crm_record` | Read |
 | `get_owner_rotation` | Read |
@@ -166,3 +169,4 @@ This skill runs in a conversation. To run on every new contact without one, poin
 | `assign_crm_owner` | CRM write |
 | `create_crm_task` | CRM write |
 | `add_crm_note` | CRM write |
+| `update_company_context` | CRM write |

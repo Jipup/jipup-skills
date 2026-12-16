@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.8.2"
+  version: "0.8.3"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -22,6 +22,7 @@ Answer in the user's language, and never type a long dash (U+2014) or an en dash
 3. If `missingScopes` is not empty (it should not happen), **stop before anything else**: the user, any member of the workspace, creates a new key on the API page (https://app.jipup.com/api-config), replaces the key in this client (the command of Integrations, then AI tools, run again with the new key, or `JIPUP_API_KEY` for the `jipup` plugin) and reconnects. Never work around it: no other tool, no other connector, no direct call to the CRM, no script.
 4. If `crmLimits` says HubSpot refuses to create properties, say so before proposing a new property.
 5. If no CRM is connected, say the user connects HubSpot or ActiveCampaign on the Integrations page (https://app.jipup.com/integrations) first.
+6. Before a task that qualifies, looks for people or writes a flow, call `get_company_context` (free): the user's company, ICP segments, personas and exclusions, written once in Jipup on the Context page and read by every agent, flow and judgement. Use them instead of asking again; ask only for what it lacks. When it is empty, offer to fill it (`update_company_context`, a dry run first) before going on.
 
 ## 2. Route the task
 
@@ -66,7 +67,8 @@ Prices: [references/prices.md](references/prices.md). A mobile phone lookup is n
 - `qualify_person` and `qualify_company` judge; you write. **Never rewrite, override or "fix" a verdict** of Jipup, even when it looks wrong.
 - When a verdict looks wrong (or the user says so), keep it as it is and call `report_issue` with kind `wrong_verdict`: the tool, the `runId` it returned, the record as its object and CRM id, and in `observed` and `expected` the field and the proof. Ids only, never record values. Do not stop the task for it, and say in the recap what you reported. Never judge again with an input you changed (a job title you cleaned, facts you edited) to get another verdict: that is rewriting the verdict, and its result is never written. The fix belongs to the user: correct the record in the CRM or the criteria, then judge again.
 - Report the same way a value Jipup returned or wrote that is wrong (`wrong_data`), a tool that fails twice or answers something unusable (`tool_error`), and a request no Jipup tool can do (`missing_capability`). It is free; past the daily limit, carry on without reporting.
-- Criteria the workspace already saved in a job change agent are read with `fromAgentId` (its id, from `list_agents`) instead of being copied into `criteria`: the answer's `criteriaSource` names the agent. Offer it when such an agent exists.
+- Criteria come from the company context by default: `qualify_person` and `qualify_company` without `criteria` nor `fromAgentId` judge against its personas (all of them) or its segments of priority A and B, and `fromContext` names some of them by key. Never copy the context into `criteria`. The answer's `criteriaSource` gives the context's version. An empty context and no criteria is `missing_criteria`; an unknown key, `unknown_context_key`.
+- Criteria a job change agent saved are read with `fromAgentId` (its id, from `list_agents`); `criteriaSource` then names the agent. Offer it only when the context lacks what that agent has.
 - Missing facts: `qualify_company` with `completeMissingFacts: true` (off by default) lets Jipup find and read the company's LinkedIn page and judge again a company left `unknown` for lack of size, country or industry. Propose it with its cost: 1 credit per company as usual, 3 for a company Jipup completes. For companies already judged `unknown` with `missing` not empty, judge those again with it and a new `idempotencyKey`. It answers `202` more often: read the run with `get_run`. `completedFacts` holds what the page added: write it to empty CRM fields only, after a dry run. Never scrape every company by default, and do not chain `scrape_linkedin_company` and a second judgement by hand.
 
 ## 6. Reading the CRM
@@ -137,6 +139,7 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `list_agent_run_actions` | Read |
 | `list_agent_reviews` | Read |
 | `get_qualification_taxonomy` | Read |
+| `get_company_context` | Read |
 | `report_issue` | Read |
 | `enrich_contact` | Enrichment |
 | `enrich_contacts` | Enrichment |
@@ -169,3 +172,4 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `attach_crm_company` | CRM write |
 | `delete_crm_record` | CRM write |
 | `notify_slack` | CRM write |
+| `update_company_context` | CRM write |
