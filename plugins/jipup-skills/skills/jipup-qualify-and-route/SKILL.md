@@ -3,7 +3,7 @@ name: jipup-qualify-and-route
 description: "Qualify contacts with Jipup against the user's personas and ICP segments, then act on the verdicts in the CRM: write a fit property (jipup_fit, jipup_fit_reason), give the qualified ones an owner without taking a lead from anyone, add a first-contact task, leave a note on the doubtful ones. Source: the contacts created in the CRM (contact.created events) or a segment the user names. Load it for: \"qualify my new contacts\", \"route my inbound leads\", \"score this list against our ICP\", \"which of these contacts fit our persona\", \"qualifie mes nouveaux contacts\", \"route les leads entrants\", \"qui correspond à notre ICP dans ce segment\", \"attribue les leads qualifiés\". For a whole segment or the existing stock in batches, load jipup-backfill as well."
 license: MIT
 metadata:
-  version: "0.8.3"
+  version: "0.9.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -28,7 +28,7 @@ The full rules: [discipline](../jipup/references/discipline.md). Prices: [prices
 - **Scopes**: Enrichment (the judgements and their completion) and CRM write (every output). Read is always there. Without CRM write, say so and stop before judging: verdicts the user cannot store are paid for nothing (unless they only want the table).
 - **CRM**: HubSpot for everything. On ActiveCampaign: a segment as the source, the fit properties, notes and tasks work; there is no owner and no `contact.created` event.
 - **New contacts as the source**: Jipup records `contact.created` only for a workspace that has an active webhook listing that event (`list_webhooks`, Agents scope). Without one, `list_events` finds nothing: use `search_crm_records` with `createdate` `after` instead, and say why.
-- **Cost**: 2 credits per contact, whatever the verdict (1 for the person, 1 for the company). A company already judged in the same call is copied for free (`copyOf`), so is a job title already judged in the same call. Every write is free. A replay with the same key is free.
+- **Cost**: billed at real cost, about 0.3 credit per contact (about 0.13 for the person, 0.17 for the company), 2 credits at most; each record's `cost` says what it cost. A company already judged in the same call is copied for free (`copyOf`), so is a job title already judged in the same call. Every write is free. A replay with the same key is free.
 
 ## 1. The criteria
 
@@ -47,7 +47,7 @@ Show the criteria back in plain words before the trial ("qualified = a sales lea
 - **New contacts**: `list_events` with `type: "contact.created"`, `since` the start of the window, `order: "asc"`, following `nextCursor`. Keep the events whose `data.source` is not `jipup` (contacts Jipup created itself) and whose `data.record` is not `null` (deleted since). The contact id is `object.crmId`; `data.record.jobTitle`, `companyName` and `ownerId` come with it. One event per contact: a contact seen twice (a replay) is judged once.
 - **A segment**: `list_crm_segments`, then `search_crm_records` with its `segmentId`, `limit: 100`, and only `firstname`, `lastname`, `jobtitle`, `company` (plus the output properties, see section 5). Never rebuild a segment with filters. Above about 20 contacts, follow [`jipup-backfill`](../jipup-backfill/SKILL.md) for the batches.
 
-Then say: how many contacts, how many without a job title (they cannot be judged as people: leave them out and list them), the cost (2 credits per contact), the balance.
+Then say: how many contacts, how many without a job title (they cannot be judged as people: leave them out and list them), the cost (about 0.3 credit per contact, 2 at most), the balance.
 
 ## 3. Judge
 
@@ -81,7 +81,7 @@ The reason written is the two reasons of Jipup, person then company, as they cam
 A company judged `unknown` whose `missing` is not empty (`size`, `country`, `industries`) was judged on a thin CRM record. Nothing is completed by default. After the judgements, **propose**, for those companies only, a new `qualify_company` with `completeMissingFacts: true`: Jipup finds and reads the company's LinkedIn page (the one the CRM holds first), adds only the facts the company lacks, and judges it again in the same call.
 
 - Send the same records as the first judgement (`{ record: { object: "contact", id } }`), only the contacts of those companies, the same criteria, and a new key (`<task>:company-complete:<first contact id>-<last contact id>-<count>`, or `<event id>:company-complete` for a contact judged alone).
-- Cost: **3 credits per company completed**, 1 for a company Jipup could not complete (page not found or unreadable, no missing fact on it). 3 credits per company are held when the call starts, what is not spent is given back. Say it before asking: "4 companies to complete, at most 3 credits each, so 12 credits at most; balance B".
+- Cost: a company completed pays its LinkedIn page (1 credit to read it, plus 1 when Jipup found it) and its second judgement at real cost; a company Jipup could not complete (page not found or unreadable, no missing fact on it) pays the judgement only. 3 credits per company are held when the call starts, what is not spent is given back. Say it before asking: "4 companies to complete, at most 3 credits each, so 12 credits at most; balance B".
 - It answers `202` more often: read the run with `get_run` about every 15 seconds until `status` is `completed`.
 - `factsCompleted: true`: the new verdict replaces the first one for those contacts. `false`: the first verdict stays, the `notice` says why; say it, and propose what the user can do (add the company's domain or LinkedIn URL to the CRM record).
 - `completedFacts` holds what the page added (`headcount`, `industry`, `companyCountry`, `domain`). Write them to the company's empty fields only if the user asks, after a dry run like any write.

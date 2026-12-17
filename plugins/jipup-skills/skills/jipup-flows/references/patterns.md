@@ -446,12 +446,60 @@ How it works:
 - **Read why a company stays `unknown`.** With `completeMissingFacts`, `company.completion` says what the completion did: `completed`, `page_not_found`, `page_unreadable`, `nothing_new` (the page lacks the missing facts) or `rejudge_failed`; `""` when none was tried. Branch on it to write a reason the user can act on, as the recipe does for `page_not_found`.
 - **A verdict in every case.** Qualified, out of target, or to check by hand: each branch writes `jipup_fit` and a reason the sales team can read, so the CRM never keeps a contact with no trace of the flow. Write a value found (email, job title) only where the CRM had none (`c.crm.jobtitle`).
 - **The criteria are the context's.** Without `criteria`, `j.qualifyPerson` judges against every persona of the company context and `j.qualifyCompany` against its segments of priority A and B, its excluded domains and companies ruled out; `fromContext: { personas: ["<key>"] }` keeps some. The user changes the ICP once in Jipup, and every flow and agent follows. Each verdict says the version read (`person.criteriaSource.context.version`), kept in the trace. `validate_flow` refuses a judgement without option on a context that has no persona, or no segment of priority A or B (`missing_criteria`).
-- **The cheapest judge first.** The persona (`j.qualifyPerson`, 1 credit) before the company (1 credit, 3 when completed): a contact out of persona never pays for its company.
+- **The cheapest judge first.** The persona (`j.qualifyPerson`, about 0.13 credit at real cost) before the company (about 0.17, plus its LinkedIn page when completed): a contact out of persona never pays for its company.
 
 **ICP criteria that hold** (in the context's segments, or in `criteria`). Write criteria a page can confirm: headcount (`sizeMin`, `sizeMax`), `countries`, `industries`. A subjective criterion in `notes` ("uses emailing", "a mature marketing team") can only be judged by reading the company's website: when the site does not answer, the verdict falls to `unknown`, often for most records. Put competitors and the user's own customers' rivals in `exclusions`: without them, a competitor that fits the size, the country and the industry comes out qualified (an emailing tool came out qualified for a flow that prospects for an emailing tool). Ask the user for their competitors when they give an ICP.
 
 **What the user approves:** the plan (each completion and what it may cost, the persona and the ICP, the verdict written in each case, who is warned), then the dry run: `test_flow` on records of each kind (a contact with a LinkedIn URL only, one with an email only, one with a company) **and** on at least one record that reaches the main branch, the one that writes `qualified` and warns the team. When none of the user's records qualifies, force it with `overrides` (`{ "qualify the persona": { "fit": "qualified", "qualified": true } }`, and the same for the company) and say which outputs were forced. Switch the flow on only after that branch has run once.
 
+## 9. Qualify with facts from the web
+
+**When:** "qualify my new companies, and tell me which CRM they use", "flag the accounts that raised in the last 12 months", "qualifie les sociétés avec leur CRM et leur dernière levée", "est-ce qu'elle recrute des commerciaux". No data provider sells these facts: `j.webResearch` finds them on the web, with evidence Jipup checked in the pages themselves.
+
+**Read first, for free:** the company context (`get_company_context`, the segments `j.qualifyCompany` reads), and whether the properties to write exist (`list_crm_properties`): the flow declares them in `properties`, but Jipup does not create them: create each missing one once with `create_crm_property` before `validate_flow`, which refuses a write to a property the portal lacks.
+
+```ts
+import { defineFlow, onCrmEvent } from "@jipup/flows";
+
+export default defineFlow({
+  name: "Qualification with facts from the web",
+  trigger: onCrmEvent("company.created"),
+  // Per company at most: 2 searches held at 2 credits each + 1 judgement.
+  creditsPerRunMax: 250,
+  maxRecordsPerDay: 50,
+  properties: [
+    { object: "company", name: "jipup_crm_used", type: "text", label: "CRM used (Jipup)" },
+    { object: "company", name: "jipup_last_round", type: "textarea", label: "Last funding round (Jipup)" },
+  ],
+  run(c, j) {
+    if (!c.company.name && !c.company.domain) return;
+    const crm = j.webResearch("CRM used", c, { question: "crm" });
+    const funding = j.webResearch("funding round", c, { question: "funding", sinceMonths: 12 });
+    if (crm.found) j.updateRecord("write the CRM", c, { values: { jipup_crm_used: "{{crm.value}}" }, reason: "Found on the web ({{crm.engineLabel}}): {{crm.evidence[0].url}}" });
+    if (funding.found && funding.value.raised)
+      j.updateRecord("write the round", c, { values: { jipup_last_round: "{{funding.answer}} Source: {{funding.evidence[0].url}}" }, reason: "Found on the web ({{funding.engineLabel}})" });
+    const fit = j.qualifyCompany("qualification", c);
+    if (!fit.qualified || !funding.found || !funding.value.raised) return;
+    j.createTask("call after the round", c, {
+      subject: "{{c.company.name}} just raised, and fits the target",
+      body: "{{funding.answer}} Source: {{funding.evidence[0].url}}. Segment: {{fit.segment}}. CRM: {{coalesce(crm.value, 'unknown')}}.",
+      dueAt: "{{inDays(2)}}",
+    });
+  },
+});
+```
+
+How it works:
+
+- **Only a found fact is written.** `status` is `found`, `estimated` or `unknown`: an estimate is not a fact, and `unknown` leaves the record as it is (`value` is `null`, so `funding.value.raised` reads `null`, falsy). Never write `{{x.answer}}` behind `!x.found`.
+- **The source is named.** `engineLabel` is the engine that answered (Exa by default, a Google search as the fallback), `evidence[0].url` the page; both go in the write's `reason`, which the record's trace shows.
+- **`funding` counts a primary round only**: `raised: true`; a secondary transaction, an acquisition or a debt come back `raised: false` with their `kind`. `sinceMonths` sets the window (12 by default for `funding`, 3 for `sales_hiring`).
+- **Price.** Each search at the real cost plus 30 %, about 0.8 credit with Exa, billed when the engine found nothing too; free from the workspace's cache (30 days for `crm`, 7 for `funding`) and when Jipup's checks turned the answer `unknown`. Ask only the questions the flow uses: each is a search. The judgement is 1 credit.
+- On contacts, the same steps read the contact's company (`c.company`, else `c.companyName`); on a batch of existing companies, put the searches in `prepare` and the writes in `then` ([Batch mode](writing.md#batch-mode)).
+- The fleet (`fleet`) or your own question (`{ text, outputSchema }`, not measured by Jipup) work the same way: say to the user that a free question is not measured.
+
+**What the user approves:** the questions asked and their price per company, the properties created, and the guard (`found`) before every write. The dry run: `test_flow` on 2 or 3 companies the user knows, one that uses the CRM sought; the searches run and are billed; `overrides` forces a `found` round (`{ "funding round": { "status": "found", "found": true, "engine": "exa", "value": { "raised": true } } }`) to try the task without paying.
+
 ## Where the examples live
 
-The example flows of Jipup (account prospecting, account view, wait for an owner, create after an approval, once a month per account, follow-up on a date, email hygiene, inbound by phone) are on https://docs.jipup.com/flow-patterns, complete, ready to adapt.
+The example flows of Jipup (account prospecting, account view, wait for an owner, create after an approval, once a month per account, follow-up on a date, email hygiene, inbound by phone, qualification with facts from the web) are on https://docs.jipup.com/flow-patterns, complete, ready to adapt.

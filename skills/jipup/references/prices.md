@@ -19,8 +19,8 @@ Credits come from the workspace balance (`get_credit_balance`). A record is bill
 | `reverse_phone` | 50 credits | - |
 | `verify_email` | 1 credit | - |
 | `find_people` | 1 credit per contact found | - |
-| `qualify_person` | 1 credit per person judged | - |
-| `qualify_company` | 1 credit per company judged, 3 credits per company completed (`completeMissingFacts`) | - |
+| `qualify_person` | real cost, about 0.13 per person judged, at most 1 credit | - |
+| `qualify_company` | real cost, about 0.17 per company judged, at most 1 credit; at most 3 credits per company completed (`completeMissingFacts`) | - |
 
 Send the LinkedIn URL when you have it: the search is then not billed. Records of one judgement call that name the same company (or, for a person, the same job title) are judged and billed once; the others take that verdict for free (`copyOf`). A judgement replayed with its `idempotencyKey` is not billed again (`replayed: true`).
 

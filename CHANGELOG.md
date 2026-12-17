@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.9.0
+
+- `jipup-flows`: the block `j.webResearch` (kit `@jipup/flows` 0.7.0) answers one question about the company of a record from the web, with evidence Jipup checked in the pages: the CRM it uses, a funding round in a window, open sales roles, its fleet, who it sells to, or a free question. The skill writes a value to the CRM behind `found` only (an estimate is not a fact, `unknown` has no value), names the engine that answered and the source page in the write's `reason`, and asks only the questions the flow uses: each is a search at real cost, about 0.8 credit with Exa. It runs for real and is billed in a dry run; `overrides` forces its output (with its `engine`).
+- `jipup-flows`: recipe 9 of `references/patterns.md`, « Qualify with facts from the web »: on a company created, its CRM and a funding round of the last 12 months searched on the web, written only when found, the company judged against the company context, and a task when it fits and has raised.
+
 ## 0.8.3
 
 - `jipup`: before a task that qualifies, looks for people or writes a flow, read the company context with `get_company_context` (free): the personas, ICP segments and exclusions the workspace wrote once in Jipup, on the Context page. Use them instead of asking again; when it is empty, offer to fill it (`update_company_context`, a dry run first). Judgements without `criteria` read it by default; `fromAgentId` only when a job change agent holds what the context lacks.
