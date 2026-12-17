@@ -2,6 +2,13 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.10.0
+
+- `jipup-flows`: the named engines (kit `@jipup/flows` 0.8.0), `j.google.search` (the raw results of a search of Google via Serper) and `j.exa.answer` (Exa's answer and its sources, each with `verified`). The skill keeps `j.webResearch` as the default and takes a named engine only when the user wants to choose the engine or the model, build their own research, or judge Exa's answer in the flow; it says that a fact found this way was not checked by Jipup, names the engine and the page in the write's `reason`, and handles `engine_unavailable` (no fallback) with `onError: "continue"`.
+- `jipup-flows`: recipe 10 of `references/patterns.md`, « Your own web research: Google search, then your model »: a search on a company created, its results read by `j.runPrompt` with the model of the user's choice, a value written only when the model found it, with its source.
+- `jipup-qualify-and-route`: when a segment the task uses depends on a fact the CRM cannot answer (« uses HubSpot », « raised in the last 12 months », « hiring salespeople »), the skill proposes `webFacts` on `qualify_company` (`crm`, `funding`, `sales_hiring`, only those the notes need): Jipup searches each fact on the web as `web_research` does, then judges with the facts found (an estimate never counts). The facts come back in `verdict.facts`, with their evidence and the engine that answered. The skill gives the price first (about 0.8 credit per fact with Exa, on top of the judgement) and writes a fact to the CRM only when it is `found` and the user asks.
+- `jipup-flows`: `j.qualifyCompany` takes `webFacts` (kit `@jipup/flows` 0.8.0) and returns `facts.crm`, `facts.funding`, `facts.salesHiring` (`QualifyWebFactAnswer`). To judge on a fact from the web, the skill passes it to the judgement instead of a separate `j.webResearch` step the judgement cannot read; recipe 9 of `references/patterns.md` says when.
+
 ## 0.9.0
 
 - `jipup-flows`: the block `j.webResearch` (kit `@jipup/flows` 0.7.0) answers one question about the company of a record from the web, with evidence Jipup checked in the pages: the CRM it uses, a funding round in a window, open sales roles, its fleet, who it sells to, or a free question. The skill writes a value to the CRM behind `found` only (an estimate is not a fact, `unknown` has no value), names the engine that answered and the source page in the write's `reason`, and asks only the questions the flow uses: each is a search at real cost, about 0.8 credit with Exa. It runs for real and is billed in a dry run; `overrides` forces its output (with its `engine`).

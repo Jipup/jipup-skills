@@ -3,7 +3,7 @@ name: jipup-qualify-and-route
 description: "Qualify contacts with Jipup against the user's personas and ICP segments, then act on the verdicts in the CRM: write a fit property (jipup_fit, jipup_fit_reason), give the qualified ones an owner without taking a lead from anyone, add a first-contact task, leave a note on the doubtful ones. Source: the contacts created in the CRM (contact.created events) or a segment the user names. Load it for: \"qualify my new contacts\", \"route my inbound leads\", \"score this list against our ICP\", \"which of these contacts fit our persona\", \"qualifie mes nouveaux contacts\", \"route les leads entrants\", \"qui correspond à notre ICP dans ce segment\", \"attribue les leads qualifiés\". For a whole segment or the existing stock in batches, load jipup-backfill as well."
 license: MIT
 metadata:
-  version: "0.9.0"
+  version: "0.10.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -87,6 +87,15 @@ A company judged `unknown` whose `missing` is not empty (`size`, `country`, `ind
 - `completedFacts` holds what the page added (`headcount`, `industry`, `companyCountry`, `domain`). Write them to the company's empty fields only if the user asks, after a dry run like any write.
 
 The approval covers this call and nothing else. Never chain `scrape_linkedin_company` and a second judgement by hand, and never try other paid tools on your own (`find_linkedin_company`, `enrich_legal`, `find_company_domain`) to make up for a company not completed: that is a new paid plan, to propose and wait for.
+
+### Segments that depend on a fact from the web
+
+A segment note the CRM cannot answer, such as "uses HubSpot", "raised funds in the last 12 months" or "is hiring salespeople", stays `unknown` on the CRM's facts. When the segments the task uses hold such a note, **propose** `webFacts` on `qualify_company`, with only the facts those notes need: `crm` (the CRM the company uses internally), `funding` (a primary round in the last 12 months), `sales_hiring` (sales roles open in the last 3 months).
+
+- Jipup searches each fact on the web as the web research of Jipup does (the same checks of every quote, the same engines, the workspace's cache), then judges the company with the facts **found**; an estimate never counts, and a fact `unknown` leaves the note `unknown`. The facts come back in `verdict.facts.crm`, `.funding`, `.salesHiring`, with their evidence and the engine that answered (`engineLabel`: Exa, or a Google search as the fallback).
+- Cost: each search at the price of a web research, about 0.8 credit with Exa, on top of the judgement, free from the cache. Say it before asking: "120 companies, 2 facts each: about 1.6 credit per company on top of the judgement, about 210 credits in all; at today's prices 6 credits per company are held while the call runs (1 for the judgement, 5 for the two searches), the rest given back".
+- Send it in the first judgement when the user agrees, not as a second pass: the search and the judgement are one call.
+- A fact is written to the CRM only if the user asks, only when `status` is `found`, after a dry run like any write, with the engine and the source page (`evidence[0].url`) in the `reason`.
 
 ## 5. The outputs, as the user chooses
 
