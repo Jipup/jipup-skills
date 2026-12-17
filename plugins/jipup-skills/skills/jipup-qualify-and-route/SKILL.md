@@ -3,7 +3,7 @@ name: jipup-qualify-and-route
 description: "Qualify contacts with Jipup against the user's personas and ICP segments, then act on the verdicts in the CRM: write a fit property (jipup_fit, jipup_fit_reason), give the qualified ones an owner without taking a lead from anyone, add a first-contact task, leave a note on the doubtful ones. Source: the contacts created in the CRM (contact.created events) or a segment the user names. Load it for: \"qualify my new contacts\", \"route my inbound leads\", \"score this list against our ICP\", \"which of these contacts fit our persona\", \"qualifie mes nouveaux contacts\", \"route les leads entrants\", \"qui correspond à notre ICP dans ce segment\", \"attribue les leads qualifiés\". For a whole segment or the existing stock in batches, load jipup-backfill as well."
 license: MIT
 metadata:
-  version: "0.10.0"
+  version: "0.10.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -28,7 +28,7 @@ The full rules: [discipline](../jipup/references/discipline.md). Prices: [prices
 - **Scopes**: Enrichment (the judgements and their completion) and CRM write (every output). Read is always there. Without CRM write, say so and stop before judging: verdicts the user cannot store are paid for nothing (unless they only want the table).
 - **CRM**: HubSpot for everything. On ActiveCampaign: a segment as the source, the fit properties, notes and tasks work; there is no owner and no `contact.created` event.
 - **New contacts as the source**: Jipup records `contact.created` only for a workspace that has an active webhook listing that event (`list_webhooks`, Agents scope). Without one, `list_events` finds nothing: use `search_crm_records` with `createdate` `after` instead, and say why.
-- **Cost**: billed at real cost, about 0.3 credit per contact (about 0.13 for the person, 0.17 for the company), 2 credits at most; each record's `cost` says what it cost. A company already judged in the same call is copied for free (`copyOf`), so is a job title already judged in the same call. Every write is free. A replay with the same key is free.
+- **Cost**: billed at real cost, usually 0.19 to 0.37 credit per contact (0.06 to 0.15 for the person, 0.13 to 0.22 for the company: give this range, never one price), 2 credits at most; each record's `cost` says what it cost. A company already judged in the same call is copied for free (`copyOf`), so is a job title already judged in the same call. Every write is free. A replay with the same key is free.
 
 ## 1. The criteria
 
@@ -47,7 +47,7 @@ Show the criteria back in plain words before the trial ("qualified = a sales lea
 - **New contacts**: `list_events` with `type: "contact.created"`, `since` the start of the window, `order: "asc"`, following `nextCursor`. Keep the events whose `data.source` is not `jipup` (contacts Jipup created itself) and whose `data.record` is not `null` (deleted since). The contact id is `object.crmId`; `data.record.jobTitle`, `companyName` and `ownerId` come with it. One event per contact: a contact seen twice (a replay) is judged once.
 - **A segment**: `list_crm_segments`, then `search_crm_records` with its `segmentId`, `limit: 100`, and only `firstname`, `lastname`, `jobtitle`, `company` (plus the output properties, see section 5). Never rebuild a segment with filters. Above about 20 contacts, follow [`jipup-backfill`](../jipup-backfill/SKILL.md) for the batches.
 
-Then say: how many contacts, how many without a job title (they cannot be judged as people: leave them out and list them), the cost (about 0.3 credit per contact, 2 at most), the balance.
+Then say: how many contacts, how many without a job title (they cannot be judged as people: leave them out and list them), the cost (usually 0.19 to 0.37 credit per contact, 2 at most), the balance.
 
 ## 3. Judge
 
@@ -93,7 +93,7 @@ The approval covers this call and nothing else. Never chain `scrape_linkedin_com
 A segment note the CRM cannot answer, such as "uses HubSpot", "raised funds in the last 12 months" or "is hiring salespeople", stays `unknown` on the CRM's facts. When the segments the task uses hold such a note, **propose** `webFacts` on `qualify_company`, with only the facts those notes need: `crm` (the CRM the company uses internally), `funding` (a primary round in the last 12 months), `sales_hiring` (sales roles open in the last 3 months).
 
 - Jipup searches each fact on the web as the web research of Jipup does (the same checks of every quote, the same engines, the workspace's cache), then judges the company with the facts **found**; an estimate never counts, and a fact `unknown` leaves the note `unknown`. The facts come back in `verdict.facts.crm`, `.funding`, `.salesHiring`, with their evidence and the engine that answered (`engineLabel`: Exa, or a Google search as the fallback).
-- Cost: each search at the price of a web research, about 0.8 credit with Exa, on top of the judgement, free from the cache. Say it before asking: "120 companies, 2 facts each: about 1.6 credit per company on top of the judgement, about 210 credits in all; at today's prices 6 credits per company are held while the call runs (1 for the judgement, 5 for the two searches), the rest given back".
+- Cost: each search at the price of a web research, usually 0.80 to 1.34 credit, on top of the judgement, free from the cache. Say it before asking: "120 companies, 2 facts each: usually 1.6 to 2.7 credits per company on top of the judgement, about 190 to 320 credits in all; at today's prices 6 credits per company are held while the call runs (1 for the judgement, 5 for the two searches), the rest given back".
 - Send it in the first judgement when the user agrees, not as a second pass: the search and the judgement are one call.
 - A fact is written to the CRM only if the user asks, only when `status` is `found`, after a dry run like any write, with the engine and the source page (`evidence[0].url`) in the `reason`.
 

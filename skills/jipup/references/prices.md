@@ -19,8 +19,14 @@ Credits come from the workspace balance (`get_credit_balance`). A record is bill
 | `reverse_phone` | 50 credits | - |
 | `verify_email` | 1 credit | - |
 | `find_people` | 1 credit per contact found | - |
-| `qualify_person` | real cost, about 0.13 per person judged, at most 1 credit | - |
-| `qualify_company` | real cost, about 0.17 per company judged, at most 1 credit; at most 3 credits per company completed (`completeMissingFacts`); each fact searched on the web (`webFacts`) at the price of a web research, about 0.8 with Exa | - |
+| `qualify_person` | real cost, usually 0.06 to 0.15 per person judged, at most 1 credit | - |
+| `qualify_company` | real cost, usually 0.13 to 0.22 per company judged, at most 1 credit; at most 3 credits per company completed (`completeMissingFacts`); each fact searched on the web (`webFacts`) at the price of a web research, usually 0.80 to 1.34 | - |
+| `web_research` | real cost, usually 0.80 (Exa answered) to 1.34 per company | - |
+| `google_search` | real cost, 0.15 per search | - |
+| `exa_answer` | real cost, about 0.75 per question | - |
+| `run_prompt` | real cost, per 1,000 tokens at the model's price (`list_llm_models`) | - |
+
+**At real cost** (judgements, web research, Google, Exa, prompts): the tokens, requests and processing fee really used, plus 30 % computed on Jipup's cheapest credit, in fractions of a credit that add up on the workspace's meter. The figures above are the usual range, read from Jipup's pricing tables on 17 December 2026: give the user a range, never one price. Each answer's `cost` says what it really cost, and https://docs.jipup.com/pricing has every price.
 
 Send the LinkedIn URL when you have it: the search is then not billed. Records of one judgement call that name the same company (or, for a person, the same job title) are judged and billed once; the others take that verdict for free (`copyOf`). A judgement replayed with its `idempotencyKey` is not billed again (`replayed: true`).
 
@@ -40,4 +46,4 @@ Check `find_enriched_contact` first: it is free, and a person already enriched i
 
 - Every tool of the Read scope: reads of Jipup and of the CRM, runs, events, credits, agents, audit, `get_qualification_taxonomy`.
 - Every CRM write tool: `add_crm_note`, `assign_crm_owner`, `attach_crm_company`, `create_crm_property`, `create_crm_record`, `create_crm_task`, `delete_crm_record`, `notify_slack`, `set_crm_lifecycle_stage`, `start_run`, `update_company_context`, `update_crm_record`. A write can start the workspace's realtime agents, which spend credits as usual (`triggerAgents: false` starts none).
-- A CRM agent run is priced by `estimate_agent_run` before `launch_agent_run`: there is no fixed price per run.
+- A CRM agent run is priced by `estimate_agent_run` before `launch_agent_run`: there is no fixed price per run. For a flow it also gives `perRecord` (what one record usually costs, min to max) and `credits.usual` (the run's usual range): show that range against the balance, with `credits.atMost` as the ceiling.

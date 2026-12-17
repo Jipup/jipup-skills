@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.10.0"
+  version: "0.10.1"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -60,7 +60,7 @@ Read [references/discipline.md](references/discipline.md) before the first paid 
 4. Every CRM write goes through `dryRun` first, shown as a table; it runs for real with the same `idempotencyKey`, in a run named with `start_run`, only after the user's next message approves that plan (a request to write is not the approval).
 5. After every paid pass, a recap with the credits Jipup billed (`get_credit_usage` or the balance difference), never your own sum.
 
-Prices: [references/prices.md](references/prices.md). A mobile phone lookup is never in a default plan: only on an explicit request, and only for qualified records.
+Prices: [references/prices.md](references/prices.md), every price on https://docs.jipup.com/pricing. A brick at real cost (judgements, web research, Google, Exa, prompts) is counted as a range, never one price: say "usually X to Y credits" from the prices sheet or `estimate_agent_run` (`perRecord`, `credits.usual`), with the hold as the ceiling, and give the real cost from each answer's `cost` in the recap. A mobile phone lookup is never in a default plan: only on an explicit request, and only for qualified records.
 
 ## 5. Jipup's verdicts
 
@@ -69,7 +69,7 @@ Prices: [references/prices.md](references/prices.md). A mobile phone lookup is n
 - Report the same way a value Jipup returned or wrote that is wrong (`wrong_data`), a tool that fails twice or answers something unusable (`tool_error`), and a request no Jipup tool can do (`missing_capability`). It is free; past the daily limit, carry on without reporting.
 - Criteria come from the company context by default: `qualify_person` and `qualify_company` without `criteria` nor `fromAgentId` judge against its personas (all of them) or its segments of priority A and B, and `fromContext` names some of them by key. Never copy the context into `criteria`. The answer's `criteriaSource` gives the context's version. An empty context and no criteria is `missing_criteria`; an unknown key, `unknown_context_key`.
 - Criteria a job change agent saved are read with `fromAgentId` (its id, from `list_agents`); `criteriaSource` then names the agent. Offer it only when the context lacks what that agent has.
-- Missing facts: `qualify_company` with `completeMissingFacts: true` (off by default) lets Jipup find and read the company's LinkedIn page and judge again a company left `unknown` for lack of size, country or industry. Propose it with its cost: 1 credit per company as usual, 3 for a company Jipup completes. For companies already judged `unknown` with `missing` not empty, judge those again with it and a new `idempotencyKey`. It answers `202` more often: read the run with `get_run`. `completedFacts` holds what the page added: write it to empty CRM fields only, after a dry run. Never scrape every company by default, and do not chain `scrape_linkedin_company` and a second judgement by hand.
+- Missing facts: `qualify_company` with `completeMissingFacts: true` (off by default) lets Jipup find and read the company's LinkedIn page and judge again a company left `unknown` for lack of size, country or industry. Propose it with its cost: the judgement as usual (0.13 to 0.22 credit), plus 1.04 to 2.14 for a company Jipup completes (its LinkedIn page and a second judgement), 3 credits held per company. For companies already judged `unknown` with `missing` not empty, judge those again with it and a new `idempotencyKey`. It answers `202` more often: read the run with `get_run`. `completedFacts` holds what the page added: write it to empty CRM fields only, after a dry run. Never scrape every company by default, and do not chain `scrape_linkedin_company` and a second judgement by hand.
 
 ## 6. Reading the CRM
 
@@ -141,6 +141,7 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `get_qualification_taxonomy` | Read |
 | `get_company_context` | Read |
 | `report_issue` | Read |
+| `list_llm_models` | Read |
 | `enrich_contact` | Enrichment |
 | `enrich_contacts` | Enrichment |
 | `qualify_person` | Enrichment |
@@ -156,6 +157,10 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `reverse_email` | Enrichment |
 | `reverse_phone` | Enrichment |
 | `verify_email` | Enrichment |
+| `web_research` | Enrichment |
+| `google_search` | Enrichment |
+| `exa_answer` | Enrichment |
+| `run_prompt` | Enrichment |
 | `create_agent` | Agents |
 | `estimate_agent_run` | Agents |
 | `launch_agent_run` | Agents |

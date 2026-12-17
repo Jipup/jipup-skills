@@ -2,6 +2,10 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.10.1
+
+- Prices at real cost given as a range, never one price (docs/brief-tarification-cout-reel.md, PR 3): `references/prices.md` gives the usual range of each brick at real cost (`qualify_person` 0.06 to 0.15 credit, `qualify_company` 0.13 to 0.22, `web_research` 0.80 to 1.34, `google_search` 0.15, `exa_answer` about 0.75, `run_prompt` per 1,000 tokens), the rule (real cost plus 30 % on Jipup's cheapest credit) and the link to https://docs.jipup.com/pricing. The entry skill counts before paying with that range and reads `perRecord` and `credits.usual` of `estimate_agent_run` for a flow; `jipup-flows` and `jipup-qualify-and-route` quote the same ranges.
+
 ## 0.10.0
 
 - `jipup-flows`: the named engines (kit `@jipup/flows` 0.8.0), `j.google.search` (the raw results of a search of Google via Serper) and `j.exa.answer` (Exa's answer and its sources, each with `verified`). The skill keeps `j.webResearch` as the default and takes a named engine only when the user wants to choose the engine or the model, build their own research, or judge Exa's answer in the flow; it says that a fact found this way was not checked by Jipup, names the engine and the page in the write's `reason`, and handles `engine_unavailable` (no fallback) with `onError: "continue"`.
