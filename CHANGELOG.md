@@ -2,9 +2,13 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.10.2
+
+- The prices at real cost no longer quote a margin: a brick at real cost is billed for the tokens, requests and processing fee it really used (`references/prices.md`, `jipup-flows` `references/patterns.md` and `references/writing.md`). No price changes.
+
 ## 0.10.1
 
-- Prices at real cost given as a range, never one price (docs/brief-tarification-cout-reel.md, PR 3): `references/prices.md` gives the usual range of each brick at real cost (`qualify_person` 0.06 to 0.15 credit, `qualify_company` 0.13 to 0.22, `web_research` 0.80 to 1.34, `google_search` 0.15, `exa_answer` about 0.75, `run_prompt` per 1,000 tokens), the rule (real cost plus 30 % on Jipup's cheapest credit) and the link to https://docs.jipup.com/pricing. The entry skill counts before paying with that range and reads `perRecord` and `credits.usual` of `estimate_agent_run` for a flow; `jipup-flows` and `jipup-qualify-and-route` quote the same ranges.
+- Prices at real cost given as a range, never one price (docs/brief-tarification-cout-reel.md, PR 3): `references/prices.md` gives the usual range of each brick at real cost (`qualify_person` 0.06 to 0.15 credit, `qualify_company` 0.13 to 0.22, `web_research` 0.80 to 1.34, `google_search` 0.15, `exa_answer` about 0.75, `run_prompt` per 1,000 tokens), the rule (the real cost) and the link to https://docs.jipup.com/pricing. The entry skill counts before paying with that range and reads `perRecord` and `credits.usual` of `estimate_agent_run` for a flow; `jipup-flows` and `jipup-qualify-and-route` quote the same ranges.
 
 ## 0.10.0
 

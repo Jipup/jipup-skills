@@ -26,7 +26,7 @@ Credits come from the workspace balance (`get_credit_balance`). A record is bill
 | `exa_answer` | real cost, about 0.75 per question | - |
 | `run_prompt` | real cost, per 1,000 tokens at the model's price (`list_llm_models`) | - |
 
-**At real cost** (judgements, web research, Google, Exa, prompts): the tokens, requests and processing fee really used, plus 30 % computed on Jipup's cheapest credit, in fractions of a credit that add up on the workspace's meter. The figures above are the usual range, read from Jipup's pricing tables on 17 December 2026: give the user a range, never one price. Each answer's `cost` says what it really cost, and https://docs.jipup.com/pricing has every price.
+**At real cost** (judgements, web research, Google, Exa, prompts): the tokens, requests and processing fee really used, in fractions of a credit that add up on the workspace's meter. The figures above are the usual range, read from Jipup's pricing tables on 17 December 2026: give the user a range, never one price. Each answer's `cost` says what it really cost, and https://docs.jipup.com/pricing has every price.
 
 Send the LinkedIn URL when you have it: the search is then not billed. Records of one judgement call that name the same company (or, for a person, the same job title) are judged and billed once; the others take that verdict for free (`copyOf`). A judgement replayed with its `idempotencyKey` is not billed again (`replayed: true`).
 
