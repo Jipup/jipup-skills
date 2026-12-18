@@ -2,6 +2,10 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.11.0
+
+- `jipup-flows`: to act when target accounts recruit for a role, the skill subscribes to the new buying-signal kind `job_offers_watch` (the job offers of a segment of companies, filtered on the title: only the matching offers are delivered and billed), never to an `account_watch` with `job_offer` and a flow filtering the title, which bills every offer. Recipe 7 of `references/patterns.md` gives the keywords to propose (the role's variants in French and English) and the usual exclusion (`assistant`, `stage`, `alternance`, `intern`).
+
 ## 0.10.2
 
 - The prices at real cost no longer quote a margin: a brick at real cost is billed for the tokens, requests and processing fee it really used (`references/prices.md`, `jipup-flows` `references/patterns.md` and `references/writing.md`). No price changes.
