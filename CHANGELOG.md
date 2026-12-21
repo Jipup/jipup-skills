@@ -2,6 +2,10 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.11.1
+
+- `jipup-flows`: `j.findPeople` gives 1 person per persona and per company by default, in place of 3 (`references/writing.md`, `references/patterns.md`). A persona that gives its `maxContacts` is unchanged.
+
 ## 0.11.0
 
 - `jipup-flows`: to act when target accounts recruit for a role, the skill subscribes to the new buying-signal kind `job_offers_watch` (the job offers of a segment of companies, filtered on the title: only the matching offers are delivered and billed), never to an `account_watch` with `job_offer` and a flow filtering the title, which bills every offer. Recipe 7 of `references/patterns.md` gives the keywords to propose (the role's variants in French and English) and the usual exclusion (`assistant`, `stage`, `alternance`, `intern`).
