@@ -552,6 +552,138 @@ How it works:
 
 **What the user approves:** the query, the model and its instructions, the price per company (the search plus the prompt), and that the fact written was read by their model from Google's snippets, not checked by Jipup. The dry run: `test_flow` on 2 or 3 companies the user knows, one with a recent round; both steps run and are billed.
 
+## 11. A demo request from the site: a task to the owner
+
+**When:** "when someone asks for a demo on our site, give the owner a task", "quand quelqu'un demande une démo, crée une tâche au commercial", "alert the rep when a known contact visits the pricing page". The site's form (or the customer's code, Zapier, Make, n8n) sends the request to Jipup through an **inbound source** (docs.jipup.com/inbound-sources); Jipup matches it to the contact by its email (or LinkedIn URL, or CRM id), never by name, and publishes `inbound_event.received` on it.
+
+**Read first, for free:** the workspace's sources (`list_inbound_sources`). Without one named for this request, create it (`create_inbound_source`, `name: "demo_requested"`): it is free and writes nothing to the CRM. Tell the user how their tool sends to it: with a **key to send events** (an events-only key, which they create on the Jipup API page: it can do nothing else, so it is safe in a form or a third-party tool) and the Jipup format, `{ "contact": { "email": "..." }, "data": { ... }, "idempotencyKey": "..." }`; or the source's secret URL for a tool that cannot set a header. Then the owners (`list_crm_owners`) and whether Slack is connected (`get_workspace_overview`).
+
+```ts
+import { defineFlow, onEvent } from "@jipup/flows";
+
+export default defineFlow({
+  name: "Demo request: task to the owner",
+  trigger: onEvent("inbound_event.received", { where: "ev.data.source == 'demo_requested'" }),
+  creditsPerRunMax: 0,
+  run(c, j, ev) {
+    if (!c.ownerEmail) {
+      j.slack("warn the team", { text: "{{c.firstName}} {{c.lastName}} ({{c.email}}) asked for a demo and has no owner in the CRM.", onError: "continue" });
+      return;
+    }
+    j.createTask("call back", c, {
+      subject: "Demo request: call {{c.firstName}} {{c.lastName}} back",
+      body: "Asked from {{coalesce(ev.data.payload.page, 'the site')}}. Message: {{coalesce(ev.data.payload.message, '-')}}",
+      dueAt: "{{inDays(1)}}",
+      reason: "Demo request from the site",
+    });
+    j.slack("warn the owner", { to: "{{c.ownerEmail}}", text: "{{c.firstName}} {{c.lastName}} asked for a demo: a task is waiting for you in the CRM.", onError: "continue" });
+  },
+});
+```
+
+How it works:
+
+- **Only a request on a known contact starts it.** A request from someone the CRM does not hold is still published, with `object: null`: it reaches the webhooks and `list_events`, and starts no flow. Jipup never creates the contact on its own: if the user wants the unknown requesters created, add `j.createRecord` only once they agree on a daily cap.
+- **What the tool sent is `ev.data.payload`** (the Jipup format's `data`, or a third-party body whole): wrap each field in `coalesce` in a text, a form does not always send it. `ev.data.source` is the source's name: always filter on it in the trigger's `where`, or the flow starts on every source of the workspace (`validate_flow` warns about it, and about a source that does not exist).
+- **A retry starts nothing twice:** the tool sends an `idempotencyKey` (its own request id), received once per source.
+- **Free.** The reception, the task and the Slack message cost nothing (`creditsPerRunMax: 0`).
+
+**What the user approves:** the source and the flow. The dry run: `test_flow` on 1 to 3 contacts; the event's fields are empty there, so check the texts once a real request arrives (`list_events` with type `inbound_event.received`, then `trace_crm_record` on the contact). `test_inbound_source` shows, without publishing anything, which contact a sample body lands on.
+
+## 12. A reply to a campaign: write it on the contact
+
+**When:** "when a prospect replies to our campaign, write it in HubSpot", "quand un prospect répond à la séquence, mets à jour la fiche", "stop the follow-ups of someone who said not interested". The campaign tool sends a webhook on each reply to an inbound source's **secret URL** (a tool that only posts to a URL); Jipup reads the contact in the tool's own JSON where the source's `identityPaths` say.
+
+**Read first, for free:** a real reply body copied from the tool (its webhook log, or its docs). Create the source with the paths of that body (`create_inbound_source`, `name: "campaign_reply"`, `identityPaths: { contact: { email: "lead.email" }, idempotencyKey: "activityId" }` for a body `{ "type": "replied", "activityId": "...", "lead": { "email": "..." } }`), then try it on the body with `test_inbound_source`: it says the email read and the contact it lands on, and publishes nothing. Give the user the secret URL the creation answers (shown once: `rotate_inbound_source_url` makes another). The property to write (`list_crm_properties`; `create_crm_property` when it is missing, listed in the flow's `properties`).
+
+```ts
+import { defineFlow, onEvent } from "@jipup/flows";
+
+export default defineFlow({
+  name: "Campaign reply: write it on the contact",
+  trigger: onEvent("inbound_event.received", { where: "ev.data.source == 'campaign_reply'" }),
+  creditsPerRunMax: 0,
+  run(c, j, ev) {
+    j.updateRecord("log the reply", c, {
+      values: { last_campaign_reply: "{{coalesce(ev.data.payload.type, 'replied')}}", last_campaign_reply_at: "{{ev.occurredAt}}" },
+      reason: "Reply to a campaign",
+    });
+    j.addNote("keep the reply", c, { text: "Reply to the campaign: {{coalesce(ev.data.payload.text, '(no text sent)')}}", reason: "Reply to a campaign" });
+  },
+});
+```
+
+How it works:
+
+- **The tool's body is kept whole in `ev.data.payload`**: read its fields by their own names (`ev.data.payload.lead.firstName`). Where the tool puts the email, its delivery id, the company's domain is the source's setting (`update_inbound_source`), not the flow's: change it there and try it with `test_inbound_source`.
+- **Sort the replies in the trigger's `where`** when the tool says their kind (`"ev.data.source == 'campaign_reply' && ev.data.payload.type == 'interested'"`): a flow per decision (interested: a task to the owner; not interested: a property that takes the contact out of the sequences).
+- **A webhook retried is received once:** by the body's `idempotencyKey` path, else the delivery id the tool sends in a header (`webhook-id`, `X-Webhook-Id`...).
+- **Free.**
+
+**What the user approves:** the source and its paths, the flow and the property it writes. The dry run: `test_flow` on 1 to 3 contacts; then one real reply, read with `list_events` and `trace_crm_record`.
+
+## 13. Deals that sleep: a task on each one
+
+**When:** "relance les affaires qui dorment", "the open deals of my accounts with no activity for two weeks", "chaque lundi, une tâche au commercial sur ses affaires sans activité", "écris la date de la première signature quand un compte devient client". `j.search` reads HubSpot deals (`object: "deal"`) and a deal it found is a target of `j.updateRecord`, `j.addNote`, `j.createTask` and `j.getRecord`. A flow runs on contacts or companies, never on deals: it reads the deals **of its record**, here the company.
+
+**Read first, for free:** `search_crm_records` with `object: "deal"` and the same filters on a real account of the user: it shows the deals the step will return, in the shape of `ev.data.deal` (`stage.won`, `stage.closed`, `amount`, `closeDate`, `ownerId`...). Name the stages by their label or by `stage.won` / `stage.closed`, never by an id read on another portal; `validate_flow` refuses a stage or a pipeline the portal does not have and gives the closest. The last activity of a deal is HubSpot's `notes_last_updated`: check it is filled on the user's deals before relying on it.
+
+```ts
+import { defineFlow, onCrmEvent, onSchedule, count } from "@jipup/flows";
+
+export default defineFlow({
+  name: "Deals that sleep",
+  triggers: [
+    // Every Monday, on the companies of a list of accounts (list_crm_segments).
+    onSchedule("0 8 * * 1", { timezone: "Europe/Paris", select: { segmentId: "123" } }),
+    // A flow of companies needs a company trigger: ticking "Target account" runs it on one account now.
+    onCrmEvent("company.updated", { where: "contains(ev.data.changes.properties, 'hs_is_target_account') && ev.data.changes.values.hs_is_target_account == 'true'" }),
+  ],
+  creditsPerRunMax: 0,
+  maxRecordsPerDay: 200,
+  run(c, j) {
+    const asleep = j.search("open deals without activity", {
+      object: "deal",
+      filterGroups: [
+        [
+          { property: "associations.company", operator: "eq", value: "{{c.id}}" },
+          { property: "stage.closed", operator: "eq", value: "false" },
+          { property: "notes_last_updated", operator: "before", value: "{{inDays(-14)}}" },
+        ],
+        [
+          { property: "associations.company", operator: "eq", value: "{{c.id}}" },
+          { property: "stage.closed", operator: "eq", value: "false" },
+          { property: "notes_last_updated", operator: "is_empty" },
+          { property: "createdate", operator: "before", value: "{{inDays(-14)}}" },
+        ],
+      ],
+      properties: ["dealname", "amount", "notes_last_updated"],
+      limit: 20,
+    });
+    if (count(asleep.results) == 0) return;
+    j.createTask("follow up the deal", c, {
+      forEach: "asleep.results",
+      on: { object: "deal", id: "{{item.id}}" },
+      subject: "Follow up {{item.name}}: no activity for 14 days",
+      body: "{{item.stage.label}}, {{item.amount}} {{item.currency}}. Last activity: {{coalesce(item.properties.notes_last_updated, 'never')}}.",
+      dueAt: "{{inDays(1)}}",
+    });
+  },
+});
+```
+
+How it works:
+
+- **The deal's own owner gets the task.** A task created with `on:` on a deal goes, without `ownerEmail`, to the deal's owner (`hubspot_owner_id`), on the deal in HubSpot.
+- **No activity at all is a group of its own.** `before` never matches an empty value: the second group takes the open deals never touched, created more than 14 days ago. Both groups repeat the company and the stage, as every condition shared by the groups.
+- **Only the deals of this record.** `associations.company` with `{{c.id}}` (on a contact flow, `{{c.company.id}}`, or `associations.contact` with `{{c.id}}`). Jipup checks each write: the deal must be one this run's search returned, never another.
+- **The limits.** 20 deals per account here (100 at most), 40 per `forEach`. The deals written count in `maxRecordsPerDay` with the records the flow runs on, a deal counted once a day.
+- **The same in reverse: the first signature.** On a company that becomes a customer, `object: "deal"` with `stage.won` `"true"`, then `"{{min(pluck(won.results, 'closeDate'))}}"` written on the company (a `datetime` property created once): the example « First signature » of https://docs.jipup.com/flow-lists#searching-deals. `min` and `max` give the earliest or latest date, the smallest or largest amount.
+- **Not yet:** the deals of every owner in one Slack summary (`groupBy` over the whole pipeline) needs a flow over the whole workspace, which does not exist yet. Per account is what a flow does today.
+- **A connection made before Jipup asked for deals** cannot read them: `validate_flow` refuses with the advice to reconnect HubSpot (Integrations, HubSpot card, « Reconnecter »). Deals exist on HubSpot only.
+
+**What the user approves:** the list of accounts, the 14 days, that a task goes to each deal's owner every Monday while the deal sleeps (a deal still asleep the next Monday gets another task: say it). The dry run: `test_flow` on 2 or 3 accounts with open deals; it writes nothing and shows each task it would create.
+
 ## Where the examples live
 
 The example flows of Jipup (account prospecting, account view, wait for an owner, create after an approval, once a month per account, follow-up on a date, email hygiene, inbound by phone, qualification with facts from the web) are on https://docs.jipup.com/flow-patterns, complete, ready to adapt.

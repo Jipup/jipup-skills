@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.11.1"
+  version: "0.12.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -128,8 +128,10 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `get_run` | Read |
 | `list_crm_segments` | Read |
 | `search_crm_records` | Read |
+| `aggregate_crm_deals` | Read |
 | `get_crm_record` | Read |
 | `list_crm_owners` | Read |
+| `list_crm_pipelines` | Read |
 | `list_crm_record_actions` | Read |
 | `trace_crm_record` | Read |
 | `get_owner_rotation` | Read |

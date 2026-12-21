@@ -8,7 +8,7 @@ What the Jipup tools do that is easy to miss. Measured on real workspaces; the n
 |---|---|---|
 | Calls per workspace | 120 calls per minute, 60 of them agent actions and CRM writes | `rate_limited` with the seconds to wait |
 | CRM writes per API key | 1,000 CRM writes per key per day, all write tools together (Paris day) | `rate_limited` until the next day |
-| New CRM properties | 20 properties per workspace per day | `rate_limited` until the next day |
+| New CRM properties | 100 properties per workspace per day, contacts, companies and deals together | `rate_limited` until the next day |
 | Judgements | 10,000 judgements per workspace per day, `qualify_person` and `qualify_company` together | `rate_limited` until the next day |
 | First run of a new agent | 10 records, until one run of the agent has finished | the estimate says so |
 | Problem reports | 20 reports per API key per day (`report_issue`) | `rate_limited`: carry on without reporting |
@@ -20,7 +20,7 @@ On `rate_limited`, wait the seconds the answer gives, then send the same call ag
 - A page of 100 records with the default properties is about 67,000 characters, more than a tool result holds. Ask for the few properties the task needs.
 - The tools that look records up take up to 25 records per call. With one record the answer usually comes at once; with more, or a slow lookup, you get a run id: read it with `get_run`.
 - A cursor is opaque: pass it back as it came, with the same object and the same segment or filters.
-- A HubSpot list whose filters read deals is refused (`crm_forbidden`): Jipup does not read deals, and reconnecting does not change it. Use another list, or filters on contact or company properties.
+- Deals (HubSpot only): `search_crm_records` with `object: "deal"`, by filters (`stage.won`, `stage.closed`, a pipeline or a stage by its name) or by `segmentId` for a deal list (`list_crm_segments` with `object: "deal"`). `list_crm_pipelines` gives the pipelines and stages, with their ids, names and won or closed. A contact or company list whose filters read deals is read like any other. To count or add up deals (the pipeline by stage, the deals won by owner or by month of closing), call `aggregate_crm_deals` with the same filters and a `groupBy`: never page through `search_crm_records` to sum amounts. It reads 10,000 deals at most per call (`capped`), in the account's currency (`otherCurrencies` apart, never converted), months in the account's time zone. `hubspot_deals_scope_missing` on a deal read, a deal list or such a list means the HubSpot connection predates Jipup's access to deals: tell the user to reconnect HubSpot, never conclude there is no deal.
 - Reading the owners needs a HubSpot permission that older connections lack: `crm_forbidden`, the user reconnects HubSpot from the Integrations page.
 
 ## ActiveCampaign

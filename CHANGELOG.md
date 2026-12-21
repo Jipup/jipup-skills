@@ -2,6 +2,15 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.12.0
+
+- Deals on HubSpot. `search_crm_records` and `get_crm_record` read deals (`object: "deal"`) in the shape of `ev.data.deal`, with the filters `stage.won`, `stage.closed`, and a pipeline or a stage by its name; `list_crm_pipelines` gives the pipelines and stages (won, closed, probability); `list_crm_segments` gives the deal lists, read with `segmentId`. A contact or company list whose filters read deals is no longer refused. A HubSpot connection made before Jipup asked for deals answers `hubspot_deals_scope_missing`: the user reconnects HubSpot in Jipup, never "no deal" (`references/gotchas.md`).
+- Counting deals: `aggregate_crm_deals` counts and adds up HubSpot deals by owner, stage, pipeline, month or company, on filters or a deal list (`references/gotchas.md`), and `j.aggregateDeals` does it in a flow (`jipup-flows`, `references/writing.md`).
+- `jipup-flows`: `j.search` finds deals in a flow, and a deal it found is a target of `j.updateRecord`, `j.addNote`, `j.createTask` and `j.getRecord` (`on: { object: "deal", id: "{{item.id}}" }`); `min()` and `max()` in expressions (the first signature: `min(pluck(won.results, 'closeDate'))`); recipe 13, deals that sleep (`references/patterns.md`).
+- Deal properties: `create_crm_property` and `list_crm_properties` take `object: "deal"`, and a flow lists the deal properties it writes in its `properties`; `validate_flow` warns about one the portal does not have yet.
+- The limit of new CRM properties is 100 per workspace per day, all objects together, in place of 20 (`references/gotchas.md`).
+- `jipup-flows`: inbound sources (docs.jipup.com/inbound-sources). A flow starts on an event the user's own tools send to Jipup (a demo request from the site, a reply to a campaign, a product alert): `onEvent("inbound_event.received", { where: "ev.data.source == '<name>'" })` on the contact the event names, `for: "company"` for a company flow. The skill creates the source first (`create_inbound_source`), sets where the identity sits in a tool's own JSON (`identityPaths`, `update_inbound_source`), tries it with `test_inbound_source`, and tells the user how to send: a key to send events (an events-only key) or the source's secret URL. Recipes 11 (« demo request ») and 12 (« reply to a campaign ») of `references/patterns.md`.
+
 ## 0.11.1
 
 - `jipup-flows`: `j.findPeople` gives 1 person per persona and per company by default, in place of 3 (`references/writing.md`, `references/patterns.md`). A persona that gives its `maxContacts` is unchanged.
