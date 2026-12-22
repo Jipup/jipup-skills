@@ -3,7 +3,7 @@ name: jipup
 description: "Entry point for Jipup (jipup.com), the platform that enriches, cleans and keeps up to date the CRM of revenue teams (HubSpot or ActiveCampaign), through the Jipup MCP server. Load it before the first Jipup tool call of any task, even when the user does not say Jipup: look up or enrich a person or a company, qualify, assign an owner, update a record, add a task or a note, create a property, run or set up an agent, explain why a record got a verdict or an owner. Checks the API key and the workspace first, routes the task to the right Jipup skill, and holds the rules every Jipup task follows: count before paying, try on 1 to 3 records, one approval with a credit cap, a dry run before every CRM write, a recap with the billed credits. Triggers: \"what can Jipup do on my CRM\", \"assign these contacts to\", \"enrich / qualify / route / clean my contacts\", \"why was this lead assigned to\", \"que peut faire Jipup\", \"pourquoi ce lead a été attribué à\", \"enrichis mon CRM\", \"attribue ce contact à\"."
 license: MIT
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -95,7 +95,7 @@ When the user asks why something happened to a record (this verdict, this owner,
 - A round robin goes through `assign_crm_owner` with `ownerPool` (2 to 20 owners, in the order of the turns) and `poolKey` (the rotation's name): Jipup keeps the counter, skips deactivated owners (`rotation.notice` says so) and gives the same owner again for the same `idempotencyKey`. Never keep a counter yourself. `get_owner_rotation` shows where a rotation stands.
 - A lifecycle stage only moves forward; `allowBackward: true` only when the user asks to move a record back.
 - Say before writing that a write can start the workspace's realtime agents, which spend credits; `triggerAgents: false` starts none (use it for a bulk backfill unless the user wants them).
-- A property is created once, with `create_crm_property`: `created: false` means it was already there with that type, which is normal. `property_conflict` means one exists with another type: stop and ask.
+- A property is created once, with `create_crm_property`: `created: false` means it was already there with that type, which is normal. `property_conflict` means one exists with another type: stop and ask. The properties a flow declares are created by Jipup when the flow is activated, not by hand. To set up several properties at once (a data model), use `create_crm_properties` (up to 50 in one call, `dryRun` first) rather than one call each.
 - `create_crm_record` looks for the record first and answers `created: false` with the id it found.
 - Notes and tasks go through `add_crm_note` and `create_crm_task`; a contact's primary company through `attach_crm_company`.
 - A contact is deleted only when the user asked for deletions, with `delete_crm_record` (HubSpot contacts): `dryRun: true` first, show who would go, then delete once they agree. `record_has_deal` and `recent_activity` are refusals to relay, never to work around.
@@ -173,6 +173,7 @@ The tools this skill and its references name. A tool outside the key's scopes is
 | `assign_crm_owner` | CRM write |
 | `set_crm_lifecycle_stage` | CRM write |
 | `create_crm_property` | CRM write |
+| `create_crm_properties` | CRM write |
 | `create_crm_record` | CRM write |
 | `create_crm_task` | CRM write |
 | `add_crm_note` | CRM write |

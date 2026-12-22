@@ -50,7 +50,7 @@ The file holds only:
 | `maxRecordsPerDay` | Optional: records per day on its event triggers, 200 by default |
 | `maxCreatesPerDay` | Optional: records `j.createRecord` may create a day (Paris time), 200 by default, 1 to 10,000; a record found does not count |
 | `domains` | The only hosts `j.http` may call, each one called by a step |
-| `properties` | Up to 20 CRM properties the flow writes (`object`: `contact`, `company`, or `deal` on HubSpot): listed at approval, **not created by Jipup**: create each one once with `create_crm_property` before activating (`validate_flow` warns about the ones the portal lacks) |
+| `properties` | Up to 20 CRM properties the flow writes (`object`: `contact`, `company`, or `deal` on HubSpot): listed at approval, **created by Jipup at activation** when the CRM lacks them (`validate_flow` says which; one there with another type refuses the activation: pick another name) |
 | `run(c, j, ev)` | The work on each record |
 
 ### Triggers

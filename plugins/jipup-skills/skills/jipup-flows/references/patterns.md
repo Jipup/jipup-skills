@@ -289,9 +289,9 @@ How it works:
 
 ## 6. Past 90 days, or a date the CRM shows
 
-**When:** a follow-up in 6 months, or a date the reps should see on the record. Two flows, with a date property as the memory (type `datetime`, created once with `create_crm_property`).
+**When:** a follow-up in 6 months, or a date the reps should see on the record. Two flows, with a date property as the memory (type `datetime`, declared in flow A's `properties`: Jipup creates it at activation).
 
-**Flow A writes the date.** In the flow that decides the follow-up, write a datetime property the user creates once (`create_crm_property`, type `datetime`):
+**Flow A writes the date.** In the flow that decides the follow-up, write a datetime property declared in its `properties` (type `datetime`), which activation creates:
 
 ```ts
 j.updateRecord("follow up in 30 days", c, { values: { follow_up_on: "{{inDays(30)}}" }, reason: "Follow-up planned" });
@@ -458,7 +458,7 @@ How it works:
 
 **When:** "qualify my new companies, and tell me which CRM they use", "flag the accounts that raised in the last 12 months", "qualifie les sociétés avec leur CRM et leur dernière levée", "est-ce qu'elle recrute des commerciaux". No data provider sells these facts: `j.webResearch` finds them on the web, with evidence Jipup checked in the pages themselves.
 
-**Read first, for free:** the company context (`get_company_context`, the segments `j.qualifyCompany` reads), and whether the properties to write exist (`list_crm_properties`): the flow declares them in `properties`, but Jipup does not create them: create each missing one once with `create_crm_property` before `validate_flow`, which refuses a write to a property the portal lacks.
+**Read first, for free:** the company context (`get_company_context`, the segments `j.qualifyCompany` reads), and whether the properties to write exist (`list_crm_properties`): the flow declares them in `properties`, and Jipup creates the missing ones at activation (`validate_flow` checks a write into one as if it were there; one there with another type refuses the activation).
 
 ```ts
 import { defineFlow, onCrmEvent } from "@jipup/flows";
@@ -595,7 +595,7 @@ How it works:
 
 **When:** "when a prospect replies to our campaign, write it in HubSpot", "quand un prospect répond à la séquence, mets à jour la fiche", "stop the follow-ups of someone who said not interested". The campaign tool sends a webhook on each reply to an inbound source's **secret URL** (a tool that only posts to a URL); Jipup reads the contact in the tool's own JSON where the source's `identityPaths` say.
 
-**Read first, for free:** a real reply body copied from the tool (its webhook log, or its docs). Create the source with the paths of that body (`create_inbound_source`, `name: "campaign_reply"`, `identityPaths: { contact: { email: "lead.email" }, idempotencyKey: "activityId" }` for a body `{ "type": "replied", "activityId": "...", "lead": { "email": "..." } }`), then try it on the body with `test_inbound_source`: it says the email read and the contact it lands on, and publishes nothing. Give the user the secret URL the creation answers (shown once: `rotate_inbound_source_url` makes another). The property to write (`list_crm_properties`; `create_crm_property` when it is missing, listed in the flow's `properties`).
+**Read first, for free:** a real reply body copied from the tool (its webhook log, or its docs). Create the source with the paths of that body (`create_inbound_source`, `name: "campaign_reply"`, `identityPaths: { contact: { email: "lead.email" }, idempotencyKey: "activityId" }` for a body `{ "type": "replied", "activityId": "...", "lead": { "email": "..." } }`), then try it on the body with `test_inbound_source`: it says the email read and the contact it lands on, and publishes nothing. Give the user the secret URL the creation answers (shown once: `rotate_inbound_source_url` makes another). The property to write (`list_crm_properties`; when it is missing, list it in the flow's `properties`: activation creates it).
 
 ```ts
 import { defineFlow, onEvent } from "@jipup/flows";

@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -139,7 +139,7 @@ Where an owner or an admin turned the approval on (`approvalRequired: true`), **
 
 ## 8. Switch it on
 
-First, the properties the flow writes: Jipup lists them in the manifest (`propertiesToCreate`) but does not create them. Create each missing one once with `create_crm_property`, after a dry run, as the entry skill says.
+The properties the flow declares (`properties`) are created by `activate_flow` itself, those the CRM lacks only: never create them by hand first. Say in the go-ahead which ones it will create (the dry run's `properties.createdAtActivation`). The answer's `properties` lists those `created` and those `existing`. All or nothing: `property_conflict` (one is there with another type or other options, in `conflicts`) or `property_cap` (more than what is left of the day's 100) refuses the activation and creates nothing; for a conflict, rename the property in the flow, deploy again and activate. If HubSpot refuses a creation (`crm_forbidden`), relay the message: the flow is not active, `properties.missing` says what is left, activate again once the user reconnected HubSpot.
 
 `activate_flow` makes the version the active one (the draft you deployed, or the approved one where an approval is required), retires the one active before, and arms its triggers: from then on it **spends credits on its own**. Before calling it, say and get an explicit go-ahead on:
 

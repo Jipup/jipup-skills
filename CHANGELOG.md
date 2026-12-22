@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.14.0
+
+- `create_crm_properties` creates up to 50 properties in one call (a data model), each under the rules of `create_crm_property`: the day's limit checked for the whole batch first (`property_cap`), then each one `created`, `existing`, `conflict` or `failed`; `dryRun` first.
+- `jipup-flows`: `activate_flow` creates the properties a flow declares (`properties`) that the CRM lacks, then activates: never create them by hand first. A property there with another type (`property_conflict`) or more than the day's 100 (`property_cap`) refuses the activation and creates nothing; `test_flow` says which ones activation would create (`properties.createdAtActivation`), and `validate_flow` no longer refuses a write into a declared property the portal lacks.
+
 ## 0.13.0
 
 - `jipup-flows`: a score of buying signals ages by half-life (`decay` on a `j.score` rule, `cluster` for close signals), and `j.combine` makes the priority fit × signal with its tiers written once (`references/writing.md`).
