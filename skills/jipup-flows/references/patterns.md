@@ -280,6 +280,7 @@ export default defineFlow({
 How it works:
 
 - **Reserve, never recall then act.** A run works on several records at once: two contacts of one account would both find nothing with `j.recall`, and both act. `onlyIfAbsent: true` writes under a lock, and one record only gets `written: true`.
+- **An alert when a record enters a tier is `j.tierChange`, not `j.remember`.** `j.tierChange("enters ready", c, { tier: "{{priority.tier}}", watch: "ready", cooldownDays: 30, previous: "{{c.crm.<tier property>}}" })`, then `if (change.entered)`: one alert on entry, none while the record stays, a new one only after it left and came back past the cooldown. Always set `previous` to the CRM property the flow writes the tier to, so that switching the alert on does not alert every record already in the tier.
 - **The period is the key's life**: `ttlDays` from the write. An expired key is not found, and the next record reserves it again.
 - **`increment`** counts from 0, under the same lock, once even on a resume.
 - **The key names the scope**: `{{c.company.id}}` for an account, `{{c.ownerEmail}}` for a rep, a date for a day (`"{{today()}}"`).

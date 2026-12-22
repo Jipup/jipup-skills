@@ -2,6 +2,12 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.13.0
+
+- `jipup-flows`: a score of buying signals ages by half-life (`decay` on a `j.score` rule, `cluster` for close signals), and `j.combine` makes the priority fit × signal with its tiers written once (`references/writing.md`).
+- `jipup-flows`: `j.tierChange` alerts once when a record enters a tier, resets when it leaves, and waits a cooldown before a new entry counts (`references/writing.md`, `references/patterns.md`).
+- `jipup-flows`: ten functions in expressions (`references/writing.md`): `trim`, `upper`, `replace` and `split` on plain text, `domainOf` (of an email or a website), `phoneE164` (a national number needs its country), `hoursSince`, `daysUntil`, `sum` over a list, `pow` (a score that fades by half every 30 days). The skill cleans a value with them before paying a model.
+
 ## 0.12.0
 
 - Deals on HubSpot. `search_crm_records` and `get_crm_record` read deals (`object: "deal"`) in the shape of `ev.data.deal`, with the filters `stage.won`, `stage.closed`, and a pipeline or a stage by its name; `list_crm_pipelines` gives the pipelines and stages (won, closed, probability); `list_crm_segments` gives the deal lists, read with `segmentId`. A contact or company list whose filters read deals is no longer refused. A HubSpot connection made before Jipup asked for deals answers `hubspot_deals_scope_missing`: the user reconnects HubSpot in Jipup, never "no deal" (`references/gotchas.md`).
