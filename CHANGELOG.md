@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.15.0
+
+- `jipup-flows`: Jipup writes each buying signal on its HubSpot company itself (the `jipup_signal_*` properties and a note). The signal recipe reads them instead of writing a note, and a signal score ages on `jipup_signal_<kind>_on` (`references/patterns.md`, `references/writing.md`).
+- `jipup-flows`: `get_signal_crm_settings` and `set_signal_crm_settings` read and change what is written, and for each kind of signal how long it is valid, its weight and the recommended action. `validate_flow` accepts the `jipup_signal_*` properties before the portal has them, and warns when nothing fills them.
+
 ## 0.14.0
 
 - `create_crm_properties` creates up to 50 properties in one call (a data model), each under the rules of `create_crm_property`: the day's limit checked for the whole batch first (`property_cap`), then each one `created`, `existing`, `conflict` or `failed`; `dryRun` first.

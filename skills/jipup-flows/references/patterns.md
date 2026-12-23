@@ -326,31 +326,27 @@ How it works:
 
 **What the user approves:** both flows, each with its plan, dry run, deployment and activation (after the approval in Jipup, where the workspace requires one); say that flow B runs by itself every day once active, and what it writes. The dry run of flow B shows the records it would act on today among its first 10.
 
-## 7. A buying signal: note, task and Slack to the owner
+## 7. A buying signal: task and Slack to the owner
 
 **When:** "when one of our target companies raises, tell the account owner", "alerte-moi quand une société lève des fonds", "créer une tâche au propriétaire quand un compte suivi recrute". Jipup buying signals (docs.jipup.com/buying-signals) deliver each lead as a `buying_signal.detected` event on the **company** record: a flow on companies.
 
-**Read first, for free:** whether the workspace has an active subscription (`list_signal_subscriptions`): without one the flow never starts, and `validate_flow` warns about it. If the tools `list_signal_types` and the others are missing, the key cannot see them: check it with `get_api_key`. The kinds and their price per lead (`list_signal_types`). Whether Slack is connected (`get_workspace_overview`), and the owners (`list_crm_owners`).
+**Read first, for free:** whether the workspace has an active subscription (`list_signal_subscriptions`): without one the flow never starts, and `validate_flow` warns about it. If the tools `list_signal_types` and the others are missing, the key cannot see them: check it with `get_api_key`. The kinds and their price per lead (`list_signal_types`). How the signals are written in the CRM (`get_signal_crm_settings`). Whether Slack is connected (`get_workspace_overview`), and the owners (`list_crm_owners`).
 
 ```ts
 import { defineFlow, onEvent } from "@jipup/flows";
 
 export default defineFlow({
-  name: "Funding round: note, task and Slack to the owner",
+  name: "Funding round: task and Slack to the owner",
   trigger: onEvent("buying_signal.detected", { where: "ev.data.kind == 'fundraising'" }),
   creditsPerRunMax: 0,
   run(c, j, ev) {
-    j.addNote("log the round", c, {
-      text: "Funding round ({{coalesce(ev.data.details.stage, 'round')}}) announced on {{ev.data.occurredOn}}: {{coalesce(ev.data.details.summary, '')}} Source: {{coalesce(ev.data.sourceUrl, '-')}}",
-      reason: "Buying signal: fundraising",
-    });
     if (!c.ownerEmail) {
       j.slack("warn the team", { text: "{{c.company.name}} just raised, and has no owner in the CRM. {{coalesce(ev.data.sourceUrl, '')}}", onError: "continue" });
       return;
     }
     j.createTask("reach out", c, {
       subject: "{{c.company.name}} just raised: reach out",
-      body: "Decision maker named by the signal: {{coalesce(ev.data.contact.firstName, '')}} {{coalesce(ev.data.contact.lastName, '')}}, {{coalesce(ev.data.contact.jobTitle, '-')}}.",
+      body: "{{c.crm.jipup_signal_last_summary}}. Decision maker named by the signal: {{coalesce(ev.data.contact.firstName, '')}} {{coalesce(ev.data.contact.lastName, '')}}, {{coalesce(ev.data.contact.jobTitle, '-')}}.",
       dueAt: "{{inDays(2)}}",
       reason: "Buying signal: fundraising",
     });
@@ -365,11 +361,14 @@ export default defineFlow({
 
 How it works:
 
+- **Jipup already wrote the signal on the company, never write it again.** On HubSpot, before the flow starts, Jipup fills the `jipup_signal_*` properties of the company (the latest signal: `_last_kind`, `_last_on`, `_last_summary`, `_last_url`, `_last_action`; `_valid_until`, `_recent`, `_count_90d`; and the date of the last signal of each kind subscribed to, `jipup_signal_fundraising_on`) and adds a note. So no `j.addNote` to log the signal, no property of your own for its date, no flow with one branch per kind: read `c.crm.jipup_signal_last_summary` here, `c.company.crm.jipup_signal_last_summary` on a flow of contacts. Jipup creates these properties at the first signal: never by hand, never declared in `properties`, never written by a flow.
+- **Validity and recommended action are settings, not code.** How long each kind of signal is valid, its weight and the action told to the sales rep are set once for the workspace: read them with `get_signal_crm_settings`, change them with `set_signal_crm_settings` once the user agreed. `validate_flow` warns when the writing is off, or when no active subscription delivers a kind whose date the flow reads.
+- **To start on a signal, always `onEvent("buying_signal.detected")`.** What Jipup writes starts no flow: `company.updated` on a `jipup_signal_*` property is refused.
 - **Only leads on a record start it.** A lead is billed and delivered whether the CRM holds its company or not, but only a lead on a company record starts a flow. On a `fundraising` subscription, a company the CRM does not know reaches the webhooks and `list_signal_leads` only, unless the subscription was created with `createRecords: true` (HubSpot, a key with the CRM write scope): Jipup then creates the company, and the person the signal names attached to it, after searching for both; a company found by its name only is neither reused nor created. An `account_watch` or a `job_offers_watch` watches the companies of a segment, already in the CRM: every lead starts the flow.
 - **A role at the accounts: always `job_offers_watch`.** For "when a target account recruits a head of sales", "quand un compte cible recrute un directeur commercial", subscribe to `job_offers_watch` on the segment of companies, never to an `account_watch` with `job_offer` and a `where` on `ev.data.details.jobTitle`: the account watch delivers and bills every offer of every company (39 credits each), and the flow's filter only avoids the action, not the bill. Put the role in `config.jobTitleInclude`, with its variants in each language of the market (for a head of sales: `"head of sales"`, `"directeur commercial"`, `"directrice commerciale"`, `"responsable commercial"`, `"vp sales"`, `"sales director"`, `"chief sales officer"`; for a RevOps: `"revops"`, `"revenue operations"`, `"sales ops"`), and the usual exclusion in `config.jobTitleExclude` (`"assistant"`, `"stage"`, `"alternance"`, `"intern"`, `"internship"`, `"apprenti"`). A keyword matches anywhere in the title, case and accents ignored. `maxJobsPerCompanyPerDay` is 1 by default: three roles opened the same day are one signal. Show the user the keywords with the estimate before creating it. The flow's trigger keeps `where: "ev.data.kind == 'job_offer'"`; `ev.data.details.jobTitle` and `ev.data.details.jobUrl` go in the texts.
 - **The signal is `ev`.** `ev.data.kind` (`fundraising`, `acquisition`, `hiring`, `job_offer`, `new_decision_maker`, `public_tender`, `company_news`), `ev.data.details` (the round, the amount, the investors, the job...), `ev.data.contact` (the decision maker, or `null`), `ev.data.sourceUrl`. A fact the signal does not give is `null`: wrap it in `coalesce` in a text. Filter the kinds in the trigger's `where`, never with an `if` after a paid step.
 - **The company's name is `{{c.company.name}}`** on a flow of companies, and its owner `c.ownerEmail`. Without an owner, the task would go to nobody: the recipe warns the default Slack channel instead.
-- **Free.** The note, the task and the Slack message cost nothing (`creditsPerRunMax: 0`); the leads are billed by the subscription, once each, whether a flow runs or not.
+- **Free.** The task and the Slack message cost nothing (`creditsPerRunMax: 0`); the leads are billed by the subscription, once each, whether a flow runs or not.
 - To find the right people at a company that raised with no decision maker named, add `j.findPeople` (recipe 1) under a daily cap.
 
 **What the user approves:** the flow, as any flow, and separately the subscription: its kind, its filters, its daily cap of leads and what it may cost a day (`create_signal_subscription` gives the estimate), and `createRecords` when they want flows on every lead. An owner or an admin activates the subscription (`activate_signal_subscription`), never without their go-ahead on the cost. The dry run: `test_flow` on 1 to 3 companies (no paid step); the event's fields are empty there, so check the texts once a real lead arrives (`list_signal_leads`, then `trace_crm_record` on its company).

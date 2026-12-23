@@ -3,7 +3,7 @@ name: jipup-flows
 description: "Write, check, try, deploy and switch on a Jipup flow: one TypeScript file, written with the kit @jipup/flows, that Jipup reads without running it and then runs on its own on CRM events, Jipup events (job changes), a schedule, or a whole segment in batch mode (select, prepare, keep, run, then). Covers validate_flow, a dry run with test_flow, deploy_flow, activate_flow (approved in Jipup first only where required), and following, changing or turning off a flow. Load it when the user wants a custom automation on their CRM that no prebuilt agent does, with their own conditions, branches, steps or schedule: \"every new contact, enrich it, qualify it and route it\", \"each Monday push my Tier 1 leads into a sequence\", \"when a champion leaves, create a task for the owner\", \"find the decision makers of my target accounts and add the missing ones\", \"write a flow\", \"chaque lundi, envoie à chaque commercial\", \"quand un contact est créé, alors\", \"relance-le dans 3 jours\", \"demande au commercial avant de créer\"."
 license: MIT
 metadata:
-  version: "0.14.0"
+  version: "0.15.0"
   homepage: https://github.com/Jipup/jipup-skills
 ---
 
@@ -28,7 +28,7 @@ These requests come back often; each has its recipe in [references/patterns.md](
 3. **Wait**: `j.wait` pauses the record 1 hour to 90 days, `unless` ends it early ("follow up in 3 days if no owner came"). Past 90 days, or for a date the CRM should show, a date on the record and a batch flow every day.
 4. **Ask a person first**: `j.approve` asks the owner (or a channel) on Slack and in Jipup, and the flow follows the answer ("ask the rep before creating the contacts").
 5. **Remember**: the flow's memory (`j.remember`, `j.recall`) keeps what it did between runs, outside the CRM ("one alert a month per account", "count how often this company came back").
-6. **A buying signal**: a company that raises, hires or changes leaders (`onEvent("buying_signal.detected")`, a flow on companies): a note, a task and a Slack message to its owner. It needs an active signal subscription (`list_signal_subscriptions`).
+6. **A buying signal**: a company that raises, hires or changes leaders (`onEvent("buying_signal.detected")`, a flow on companies): a task and a Slack message to its owner. It needs an active signal subscription (`list_signal_subscriptions`). Jipup itself writes the signal on the company (the `jipup_signal_*` properties and a note): the flow reads them, never writes them.
 7. **A new contact, completed and qualified**: on `contact.created`, complete what is missing, judge the persona then the company, write a verdict in every case (qualified, out of target, to check by hand) and warn about the qualified ones. Each paid step under the guard of what it needs.
 8. **An event from the user's own tools**: a demo request from the site, a reply to a campaign, a product alert, sent to an inbound source (`create_inbound_source`) and matched to the contact or the company (`onEvent("inbound_event.received", { where: "ev.data.source == '<name>'" })`, `for: "company"` for a company flow): a task, a property, a note. Recipes 11 and 12.
 
@@ -219,6 +219,8 @@ A creation (`j.createRecord`) is approved like a deletion: it goes into a flow o
 | `create_signal_subscription` | Agents |
 | `activate_signal_subscription` | Agents |
 | `list_signal_leads` | Agents |
+| `get_signal_crm_settings` | Agents |
+| `set_signal_crm_settings` | Agents |
 | `list_inbound_sources` | Agents |
 | `create_inbound_source` | Agents |
 | `update_inbound_source` | Agents |
