@@ -2,6 +2,11 @@
 
 Every version is the same in the Claude Code and Codex manifests and in each skill.
 
+## 0.16.0
+
+- `jipup-flows`: Jipup writes a signal score on each HubSpot company, `jipup_signal_score`, updated every night: a priority starts from it (`j.combine`) and a `j.score` of the signals is only for another rule (`references/writing.md`, `references/patterns.md`).
+- `jipup-flows`: a change made with `set_signal_crm_settings` (validity, weight, action) applies to the signals already received: every company that had one is recomputed.
+
 ## 0.15.0
 
 - `jipup-flows`: Jipup writes each buying signal on its HubSpot company itself (the `jipup_signal_*` properties and a note). The signal recipe reads them instead of writing a note, and a signal score ages on `jipup_signal_<kind>_on` (`references/patterns.md`, `references/writing.md`).
